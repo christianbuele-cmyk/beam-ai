@@ -1197,6 +1197,71 @@ async def update_conversation_pinned(
         "pinned": pinned
     }
 
+@app.put("/memory/conversation/{conversation_id}/title")
+async def update_conversation_title(
+    conversation_id: str,
+    request: Request
+):
+    try:
+        data = await request.json()
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise HTTPException(
+            status_code=400,
+            detail="El título debe ser JSON válido."
+        )
+
+    title = str(data.get("title", "")).strip()
+
+    if not title:
+        raise HTTPException(
+            status_code=400,
+            detail="El título no puede estar vacío."
+        )
+
+    if len(title) > 100:
+        raise HTTPException(
+            status_code=400,
+            detail="El título no puede superar los 100 caracteres."
+        )
+
+    key = session_key(request)
+    memory = load_memory(key)
+
+    if not isinstance(memory, dict):
+        memory = {}
+
+    conversations = memory.get("conversations", [])
+
+    if not isinstance(conversations, list):
+        conversations = []
+
+    conversation = next(
+        (
+            item
+            for item in conversations
+            if isinstance(item, dict)
+            and item.get("id") == conversation_id
+        ),
+        None
+    )
+
+    if conversation is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No se ha encontrado la conversación."
+        )
+
+    conversation["custom_title"] = title
+    memory["conversations"] = conversations
+
+    save_memory(memory, key)
+
+    return {
+        "saved": True,
+        "conversation_id": conversation_id,
+        "custom_title": title
+    }
+
 @app.delete("/memory/conversation/{conversation_id}")
 def delete_memory_conversation(
     conversation_id: str,

@@ -62,8 +62,5 @@ Write-Host "Entorno virtual: OK"
 Write-Host "PostgreSQL: configurado"
 Write-Host ""
 
-& ".\venv\Scripts\opentelemetry-instrument.exe" `
-    ".\venv\Scripts\python.exe" `
-    -m uvicorn app:app `
-    --host 127.0.0.1 `
-    --port 8000
+& ".\venv\Scripts\python.exe" -c "from opentelemetry.instrumentation.auto_instrumentation import run; import sys; sys.argv=['opentelemetry-instrument', r'.\venv\Scripts\python.exe', '-m', 'uvicorn', 'app:app', '--host', '127.0.0.1', '--port', '8000']; run()"
+
