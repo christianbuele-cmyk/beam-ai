@@ -60,18 +60,8 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 DEFAULT_SHORTCUTS = [
     {
         "name": "Plan para hoy",
-        "emoji": "🎉",
+        "emoji": "",
         "instruction": "Recomiéndame planes interesantes para hacer hoy cerca de mí.",
-    },
-    {
-        "name": "Escapada",
-        "emoji": "🚗",
-        "instruction": "Propón una escapada de fin de semana cerca de mi ubicación.",
-    },
-    {
-        "name": "Dónde comer",
-        "emoji": "🍽️",
-        "instruction": "Recomiéndame lugares interesantes para comer cerca de mí.",
     },
 ]
 
@@ -160,8 +150,18 @@ def initialize_database():
             """
         )
 
-        connection.commit()
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS shortcuts (
+                session_key TEXT PRIMARY KEY,
+                shortcuts_json TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )
+            """
+        )
 
+        connection.commit()
 initialize_database()
 
 
@@ -400,16 +400,91 @@ def create_password_reset_token(email: str) -> str:
     return token
 
 def load_buttons(key: str):
-    path = session_file(SHORTCUT_DIR, key)
-    buttons = read_json(path, None)
-    if buttons is None:
-        buttons = [dict(item, id=str(uuid4())) for item in DEFAULT_SHORTCUTS]
-        write_json(path, buttons)
-    return buttons if isinstance(buttons, list) else []
+    placeholder = "%s" if os.getenv("DATABASE_URL") else "?"
+
+    with get_db_connection() as connection:
+        row = connection.execute(
+            f"""
+            SELECT shortcuts_json
+            FROM shortcuts
+            WHERE session_key = {placeholder}
+            """,
+            (key,)
+        ).fetchone()
+
+    if row is None:
+        buttons = [
+            dict(item, id=str(uuid4()))
+            for item in DEFAULT_SHORTCUTS
+        ]
+        save_buttons(key, buttons)
+        return buttons
+
+    try:
+        buttons = json.loads(row["shortcuts_json"])
+        return buttons if isinstance(buttons, list) else []
+    except (json.JSONDecodeError, TypeError):
+        return []
 
 
 def save_buttons(key: str, buttons):
-    write_json(session_file(SHORTCUT_DIR, key), buttons)
+    shortcuts_json = json.dumps(
+        buttons,
+        ensure_ascii=False
+    )
+
+    placeholder = "%s" if os.getenv("DATABASE_URL") else "?"
+
+    with get_db_connection() as connection:
+        existing = connection.execute(
+            f"""
+            SELECT session_key
+            FROM shortcuts
+            WHERE session_key = {placeholder}
+            """,
+            (key,)
+        ).fetchone()
+
+        now = int(time.time())
+
+        if existing is None:
+            placeholders = ", ".join(
+                [placeholder] * 4
+            )
+
+            connection.execute(
+                f"""
+                INSERT INTO shortcuts (
+                    session_key,
+                    shortcuts_json,
+                    created_at,
+                    updated_at
+                )
+                VALUES ({placeholders})
+                """,
+                (
+                    key,
+                    shortcuts_json,
+                    now,
+                    now
+                )
+            )
+        else:
+            connection.execute(
+                f"""
+                UPDATE shortcuts
+                SET shortcuts_json = {placeholder},
+                    updated_at = {placeholder}
+                WHERE session_key = {placeholder}
+                """,
+                (
+                    shortcuts_json,
+                    now,
+                    key
+                )
+            )
+
+        connection.commit()
 
 
 @app.get("/chat")

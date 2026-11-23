@@ -4933,8 +4933,28 @@ if (nameLabel) {
         localStorage.getItem("userFavoriteActivities") || "[]"
     );
 
-    const savedActivitiesCompanion =
-        localStorage.getItem("userActivitiesCompanion") || "";
+let savedActivitiesCompanion = [];
+
+try {
+    const companionValue =
+        localStorage.getItem("userActivitiesCompanion");
+
+    const parsedCompanion =
+        JSON.parse(companionValue || "[]");
+
+    savedActivitiesCompanion =
+        Array.isArray(parsedCompanion)
+            ? parsedCompanion.slice(0, 2)
+            : parsedCompanion
+                ? [parsedCompanion]
+                : [];
+} catch {
+    const companionValue =
+        localStorage.getItem("userActivitiesCompanion");
+
+    savedActivitiesCompanion =
+        companionValue ? [companionValue] : [];
+}
 
     const savedActivitiesTime =
         localStorage.getItem("userActivitiesTime") || "";
@@ -4956,11 +4976,17 @@ if (nameLabel) {
             );
         }
 
-        if (savedActivitiesCompanion) {
-            parts.push(
-                t("activityCompanion_" + savedActivitiesCompanion)
-            );
-        }
+if (Array.isArray(savedActivitiesCompanion)) {
+    savedActivitiesCompanion.forEach(value => {
+        parts.push(
+            t("activityCompanion_" + value)
+        );
+    });
+} else if (savedActivitiesCompanion) {
+    parts.push(
+        t("activityCompanion_" + savedActivitiesCompanion)
+    );
+}
 
         if (savedActivitiesTime) {
             parts.push(
@@ -5332,12 +5358,24 @@ function showMain(profile) {
             );
         }
 
-        if (typeof profile.activities_companion === "string") {
-            localStorage.setItem(
-                "userActivitiesCompanion",
-                profile.activities_companion
-            );
-        }
+if (Array.isArray(profile.activities_companion)) {
+    localStorage.setItem(
+        "userActivitiesCompanion",
+        JSON.stringify(
+            profile.activities_companion.slice(0, 2)
+        )
+    );
+} else if (
+    typeof profile.activities_companion === "string" &&
+    profile.activities_companion
+) {
+    localStorage.setItem(
+        "userActivitiesCompanion",
+        JSON.stringify([
+            profile.activities_companion
+        ])
+    );
+}
 
         if (typeof profile.activities_time === "string") {
             localStorage.setItem(
@@ -7411,7 +7449,7 @@ function renderInterests() {
     applyLanguage(currentLanguage);
 }
 let activitiesTemp = [];
-let activitiesCompanionTemp = "";
+let activitiesCompanionTemp = [];
 let activitiesTimeTemp = "";
 
 const defaultActivities = [
@@ -7435,8 +7473,22 @@ function openActivitiesModal() {
         localStorage.getItem("userFavoriteActivities") || "[]"
     );
 
-    activitiesCompanionTemp =
-        localStorage.getItem("userActivitiesCompanion") || "";
+    const savedCompanion =
+        localStorage.getItem("userActivitiesCompanion");
+
+    try {
+        const parsedCompanion = JSON.parse(savedCompanion || "[]");
+
+        activitiesCompanionTemp =
+            Array.isArray(parsedCompanion)
+                ? parsedCompanion.slice(0, 2)
+                : parsedCompanion
+                    ? [parsedCompanion]
+                    : [];
+    } catch {
+        activitiesCompanionTemp =
+            savedCompanion ? [savedCompanion] : [];
+    }
 
     activitiesTimeTemp =
         localStorage.getItem("userActivitiesTime") || "";
@@ -7470,7 +7522,19 @@ function toggleActivity(value) {
 }
 
 function selectActivitiesCompanion(value) {
-    activitiesCompanionTemp = value;
+    if (activitiesCompanionTemp.includes(value)) {
+        activitiesCompanionTemp =
+            activitiesCompanionTemp.filter(
+                item => item !== value
+            );
+    } else {
+        if (activitiesCompanionTemp.length >= 2) {
+            return;
+        }
+
+        activitiesCompanionTemp.push(value);
+    }
+
     renderActivities();
 }
 
@@ -7486,15 +7550,14 @@ async function saveActivities() {
         JSON.stringify(activitiesTemp)
     );
 
-    if (activitiesCompanionTemp) {
-        localStorage.setItem(
-            "userActivitiesCompanion",
-            activitiesCompanionTemp
-        );
-    } else {
-        localStorage.removeItem("userActivitiesCompanion");
-    }
-
+if (activitiesCompanionTemp.length > 0) {
+    localStorage.setItem(
+        "userActivitiesCompanion",
+        JSON.stringify(activitiesCompanionTemp)
+    );
+} else {
+    localStorage.removeItem("userActivitiesCompanion");
+}
     if (activitiesTimeTemp) {
         localStorage.setItem(
             "userActivitiesTime",
@@ -7604,10 +7667,10 @@ function renderActivities() {
         button.dataset.i18n = "activityCompanion_" + value;
         button.onclick = () => selectActivitiesCompanion(value);
 
-        if (activitiesCompanionTemp === value) {
-            button.style.borderColor = "#3b82f6";
-            button.style.background = "#1e3a5f";
-        }
+if (activitiesCompanionTemp.includes(value)) {
+    button.style.borderColor = "#3b82f6";
+    button.style.background = "#1e3a5f";
+}
 
         companionContainer.appendChild(button);
     });
@@ -12306,7 +12369,18 @@ if (questionMarker) {
                         line-height:1;
                         cursor:pointer;
                     "
-                >🗑</button>
+                >
+                    <svg viewBox="0 0 24 24" width="15" height="15"
+                         fill="none" stroke="currentColor" stroke-width="1.8"
+                         stroke-linecap="round" stroke-linejoin="round"
+                         aria-hidden="true">
+                        <path d="M3 6h18"></path>
+                        <path d="M8 6V4h8v2"></path>
+                        <path d="M19 6l-1 14H6L5 6"></path>
+                        <path d="M10 10v6"></path>
+                        <path d="M14 10v6"></path>
+                    </svg>
+                </button>
 
                 <div
                     id="conversationMenu-${conversation.id}"
