@@ -2,7 +2,8 @@ import os
 import time
 from datetime import datetime
 
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from openai import OpenAI
 from opentelemetry import metrics
 
@@ -30,12 +31,9 @@ ai_duration_ms = meter.create_histogram(
 )
 
 
-genai.configure(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
-
-model = genai.GenerativeModel(
-    "gemini-3.8-flash"
+gemini_client = genai.Client(
+    api_key=os.getenv("GEMINI_API_KEY"),
+    http_options=types.HttpOptions(timeout=15_000)
 )
 
 grok_client = OpenAI(
@@ -176,10 +174,11 @@ Pregunta:
     gemini_started = time.perf_counter()
 
     try:
-        response = model.generate_content(
-            system_prompt,
-            request_options={"timeout": 15}
+        response = gemini_client.models.generate_content(
+            model="gemini-3.8-flash",
+            contents=system_prompt
         )
+
 
         ai_duration_ms.record(
             (time.perf_counter() - gemini_started) * 1000,

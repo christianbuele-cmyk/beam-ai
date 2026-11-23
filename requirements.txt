@@ -7,7 +7,7 @@ ddgs==9.16.1
 lxml
 primp
 click
-google-generativeai
+google-genai==3.6.1
 openai==3.48.0
 psycopg[binary]==3.3.7
 opentelemetry-distro[otlp]==0.66b2
