@@ -27,8 +27,42 @@ class WebAgent:
                 "inteligencia artificial" in message_lower
                 or re.search(r"\bia\b", message_lower)
             ):
-                results = search_news("inteligencia artificial")
+                results = search_news_rss("ia")
 
+            elif any(word in message_lower for word in [
+                "ciberseguridad",
+                "seguridad informática",
+                "seguridad informatica",
+                "ciberataque",
+                "ciberataques",
+                "malware",
+                "ransomware"
+            ]):
+                results = search_news_rss("ciberseguridad")
+
+            elif any(word in message_lower for word in [
+                "ciencia",
+                "científica",
+                "cientifica",
+                "científicas",
+                "cientificas",
+                "científico",
+                "cientifico"
+            ]):
+                results = search_news_rss("ciencia")
+
+            elif any(word in message_lower for word in [
+                "salud",
+                "sanidad",
+                "sanitaria",
+                "sanitario",
+                "medicina",
+                "médica",
+                "medica",
+                "médico",
+                "medico"
+            ]):
+                results = search_news_rss("salud")
             elif any(word in message_lower for word in [
                 "tecnología",
                 "tecnologia",
@@ -77,7 +111,34 @@ class WebAgent:
         else:
             results = search_web(message)
 
-        prompt = f"""
+        if "noticias" in message_lower:
+            prompt = f"""
+Responde a la petición del usuario utilizando únicamente las noticias proporcionadas.
+
+Petición del usuario:
+{message}
+
+Noticias disponibles:
+{results}
+
+Instrucciones:
+- Selecciona las noticias más importantes y recientes relacionadas con la petición.
+- Ordénalas priorizando actualidad y relevancia.
+- No inventes información ni atribuyas una noticia a una fuente distinta de la indicada.
+- No combines empresas, organizaciones o fuentes en una misma noticia salvo que los datos proporcionados indiquen explícitamente esa relación.
+- Presenta cada noticia por separado con un título breve.
+- Incluye un resumen claro y conciso de cada noticia.
+- Indica siempre la fuente de cada noticia.
+- Indica la fecha cuando esté disponible.
+- Si varias entradas corresponden claramente al mismo acontecimiento, evita repetirlas.
+- No menciones noticias antiguas si existen noticias más recientes y relevantes.
+- No utilices Markdown, asteriscos, almohadillas ni otros símbolos de formato.
+- Incluye la URL original de cada noticia exactamente como aparece en los datos proporcionados.
+- Responde en el idioma utilizado por el usuario.
+- No añadas datos que no estén presentes en las noticias proporcionadas.
+"""
+        else:
+            prompt = f"""
 Resume la siguiente información encontrada en Internet:
 
 {results}

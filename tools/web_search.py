@@ -1,5 +1,7 @@
 import html
 import re
+from datetime import datetime, timezone, timedelta
+from email.utils import parsedate_to_datetime
 from ddgs import DDGS
 import requests
 from lxml import etree
@@ -30,6 +32,7 @@ def search_news(query="España"):
     from datetime import datetime, timezone, timedelta
 
     results = []
+    seen_titles = set()
 
     query_lower = query.lower().strip()
 
@@ -153,30 +156,63 @@ def search_news_rss(category="general"):
 
     feeds = {
         "espana": [
-            ("RTVE", "https://www.rtve.es/api/tematicas/1420/noticias.rss")
+            ("RTVE", "https://www.rtve.es/api/tematicas/1420/noticias.rss"),
+            ("El Mundo", "https://e00-elmundo.uecdn.es/elmundo/rss/espana.xml"),
+            ("elDiario.es", "https://www.eldiario.es/rss/"),
+            ("El Confidencial", "https://rss.elconfidencial.com/espana/"),
+            ("Europa Press", "https://www.europapress.es/rss/rss.aspx?ch=00066"),
+            ("ABC", "https://www.abc.es/rss/feeds/abc_EspanaEspana.xml")
         ],
         "internacional": [
-            ("RTVE", "https://www.rtve.es/api/tematicas/1021/noticias.rss")
+            ("RTVE", "https://www.rtve.es/api/tematicas/1021/noticias.rss"),
+            ("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml"),
+            ("BBC Mundo", "https://feeds.bbci.co.uk/mundo/rss.xml"),
+            ("DW World", "https://rss.dw.com/rdf/rss-en-world"),
+            ("Euronews", "https://es.euronews.com/rss")
         ],
         "deportes": [
-            ("RTVE", "https://www.rtve.es/api/tematicas/817/noticias.rss")
+            ("RTVE", "https://www.rtve.es/api/tematicas/817/noticias.rss"),
+            ("Marca", "https://e00-marca.uecdn.es/rss/futbol.xml")
         ],
         "tecnologia": [
             ("Xataka", "https://www.xataka.com/index.xml"),
-            ("Computer Hoy", "https://computerhoy.20minutos.es/rss")
+            ("Computer Hoy", "https://computerhoy.20minutos.es/rss"),
+            ("Genbeta", "https://www.genbeta.com/index.xml")
         ],
         "economia": [
             ("Expansion", "https://e00-expansion.uecdn.es/rss/economia.xml"),
             ("Cinco Días", "https://feeds.elpais.com/mrss-s/pages/ep/site/cincodias.elpais.com/portada")
+        ],
+        "ia": [
+            ("OpenAI", "https://openai.com/news/rss.xml"),
+            ("Google DeepMind", "https://deepmind.google/blog/rss.xml"),
+            ("Google AI", "https://blog.google/innovation-and-ai/technology/ai/rss/"),
+            ("Hugging Face", "https://huggingface.co/blog/feed.xml"),
+            ("Mistral AI", "https://mistral.ai/news/rss"),
+            ("NVIDIA", "https://blogs.nvidia.com/feed/")
+        ],
+        "ciencia": [
+            ("Agencia SINC", "https://www.agenciasinc.es/feed/noticias")
+        ],
+        "salud": [
+            ("Agencia SINC Salud", "https://www.agenciasinc.es/feed/Salud"),
+            ("Ministerio de Sanidad", "https://www.sanidad.gob.es/gabinete/notap_rss.do")
+        ],
+        "ciberseguridad": [
+            ("INCIBE", "https://www.incibe.es/ciudadania/avisos/feed"),
+            ("INCIBE-CERT", "https://www.incibe.es/incibe-cert/alerta-temprana/avisos/feed")
         ]
     }
-
     category_labels = {
         "espana": "España",
         "internacional": "Internacional",
         "deportes": "Deportes",
         "tecnologia": "Tecnología",
-        "economia": "Economía"
+        "economia": "Economía",
+        "ia": "Inteligencia Artificial",
+        "ciencia": "Ciencia",
+        "salud": "Salud",
+        "ciberseguridad": "Ciberseguridad"
     }
 
     if category == "general":
@@ -185,7 +221,11 @@ def search_news_rss(category="general"):
             "internacional",
             "deportes",
             "tecnologia",
-            "economia"
+            "economia",
+            "ia",
+            "ciencia",
+            "salud",
+            "ciberseguridad"
         ]
     elif category in feeds:
         selected_categories = [category]
@@ -193,8 +233,11 @@ def search_news_rss(category="general"):
         selected_categories = ["espana"]
 
     results = []
+    seen_titles = set()
 
     for category_key in selected_categories:
+
+        category_results = []
 
         section = category_labels.get(
             category_key,
@@ -222,6 +265,22 @@ def search_news_rss(category="general"):
 
                     title = (item.findtext("title") or "").strip()
 
+                    normalized_title = re.sub(
+                        r"[^\w\s]",
+                        "",
+                        title.lower()
+                    )
+                    normalized_title = re.sub(
+                        r"\s+",
+                        " ",
+                        normalized_title
+                    ).strip()
+
+                    if normalized_title in seen_titles:
+                        continue
+
+                    seen_titles.add(normalized_title)
+
                     raw_description = (
                         item.findtext("description") or ""
                     ).strip()
@@ -246,10 +305,35 @@ def search_news_rss(category="general"):
                     pub_date = (
                         item.findtext("pubDate") or ""
                     ).strip()
-                    link = (item.findtext("link") or "").strip()
 
-                    results.append(
-                        f"""
+                    published_at = datetime.min.replace(
+                        tzinfo=timezone.utc
+                    )
+
+                    if pub_date:
+                        try:
+                            published_at = parsedate_to_datetime(pub_date)
+
+                            if published_at.tzinfo is None:
+                                published_at = published_at.replace(
+                                    tzinfo=timezone.utc
+                                )
+
+                            cutoff_date = (
+                                datetime.now(timezone.utc)
+                                - timedelta(days=7)
+                            )
+
+                            if published_at < cutoff_date:
+                                continue
+
+                        except (TypeError, ValueError, OverflowError):
+                            pass
+                    link = (item.findtext("link") or "").strip()
+                    category_results.append(
+                        (
+                            published_at,
+                            f"""
 Categoria: {section}
 Fecha: {pub_date}
 Fuente: {source_name}
@@ -257,6 +341,7 @@ Titulo: {title}
 Resumen: {description}
 URL: {link}
 """
+                        )
                     )
 
             except Exception as error:
@@ -264,5 +349,19 @@ URL: {link}
                     f"RSS ERROR [{source_name}] "
                     f"{category_key}: {error}"
                 )
+
+        category_results.sort(
+            key=lambda item: item[0],
+            reverse=True
+        )
+
+        if category == "general":
+            selected_results = category_results[:3]
+        else:
+            selected_results = category_results[:12]
+
+        results.extend(
+            item[1] for item in selected_results
+        )
 
     return "\n".join(results)
