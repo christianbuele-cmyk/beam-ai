@@ -97,6 +97,18 @@ class WebAgent:
                 "futbol"
             ]):
                 results = search_news_rss("deportes")
+
+            elif any(word in message_lower for word in [
+                "españa",
+                "espana",
+                "española",
+                "espanola",
+                "españolas",
+                "espanolas",
+                "español",
+                "espanol"
+            ]):
+                results = search_news_rss("espana")
             elif any(word in message_lower for word in [
                 "mundo",
                 "internacional",
@@ -106,7 +118,28 @@ class WebAgent:
                 results = search_news_rss("internacional")
 
             else:
-                results = search_news_rss("general")
+                general_queries = [
+                    "noticias más importantes",
+                    "noticias mas importantes",
+                    "últimas noticias",
+                    "ultimas noticias",
+                    "noticias de hoy",
+                    "resumen de noticias",
+                    "actualidad de hoy"
+                ]
+
+                is_general_query = any(
+                    expression in message_lower
+                    for expression in general_queries
+                )
+
+                if is_general_query:
+                    results = search_news_rss("general")
+                else:
+                    results = search_news_rss(
+                        "general",
+                        expanded=True
+                    )
 
         else:
             results = search_web(message)
@@ -124,6 +157,14 @@ Noticias disponibles:
 Instrucciones:
 - Selecciona las noticias más importantes y recientes relacionadas con la petición.
 - Ordénalas priorizando actualidad y relevancia.
+- Compara todas las noticias antes de redactar la respuesta.
+- Si varias noticias describen claramente el mismo acontecimiento aunque sus titulares sean diferentes, presenta ese acontecimiento una sola vez.
+- Cuando agrupes un mismo acontecimiento, conserva todas las fuentes que lo hayan publicado y muéstralas juntas en "Fuentes:".
+- Conserva también todas las URL correspondientes y muéstralas por separado bajo "Enlaces:".
+- Una noticia respaldada por varias fuentes independientes puede considerarse más relevante que una noticia similar publicada por una sola fuente.
+- No agrupes noticias únicamente porque compartan una persona, empresa, país o tema general.
+- Si existe duda sobre si dos noticias describen exactamente el mismo acontecimiento, mantenlas separadas.
+- El resumen agrupado debe contener únicamente hechos compatibles con las noticias del grupo; no inventes detalles para unirlas.
 - No inventes información ni atribuyas una noticia a una fuente distinta de la indicada.
 - No combines empresas, organizaciones o fuentes en una misma noticia salvo que los datos proporcionados indiquen explícitamente esa relación.
 - Presenta cada noticia por separado con un título breve.

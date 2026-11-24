@@ -1,5 +1,6 @@
 import html
 import re
+from difflib import SequenceMatcher
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from ddgs import DDGS
@@ -150,9 +151,64 @@ URL: {r.get('url', '')}
         )
     return "\n".join(results)
 
+def titles_are_similar(title_a, title_b, threshold=0.82):
+    def normalize_title(title):
+        normalized = re.sub(
+            r"[^\w\s]",
+            "",
+            title.lower()
+        )
+        normalized = re.sub(
+            r"\s+",
+            " ",
+            normalized
+        ).strip()
+        return normalized
 
+    normalized_a = normalize_title(title_a)
+    normalized_b = normalize_title(title_b)
 
-def search_news_rss(category="general"):
+    if not normalized_a or not normalized_b:
+        return False
+
+    similarity = SequenceMatcher(
+        None,
+        normalized_a,
+        normalized_b
+    ).ratio()
+
+    if similarity >= threshold:
+        return True
+
+    stopwords = {
+        "a", "al", "con", "de", "del", "el", "en",
+        "la", "las", "los", "para", "por", "que",
+        "se", "su", "sus", "un", "una", "unos", "unas",
+        "y", "the", "of", "to", "in", "on", "for", "and"
+    }
+
+    words_a = {
+        word for word in normalized_a.split()
+        if len(word) >= 4 and word not in stopwords
+    }
+
+    words_b = {
+        word for word in normalized_b.split()
+        if len(word) >= 4 and word not in stopwords
+    }
+
+    if not words_a or not words_b:
+        return False
+
+    shared_words = words_a & words_b
+
+    overlap = len(shared_words) / min(
+        len(words_a),
+        len(words_b)
+    )
+
+    return similarity >= 0.65 and overlap >= 0.60
+def search_news_rss(category="general", expanded=False):
 
     feeds = {
         "espana": [
@@ -276,10 +332,13 @@ def search_news_rss(category="general"):
                         normalized_title
                     ).strip()
 
-                    if normalized_title in seen_titles:
+                    if any(
+                        titles_are_similar(title, seen_title)
+                        for seen_title in seen_titles
+                    ):
                         continue
 
-                    seen_titles.add(normalized_title)
+                    seen_titles.add(title)
 
                     raw_description = (
                         item.findtext("description") or ""
@@ -356,7 +415,10 @@ URL: {link}
         )
 
         if category == "general":
-            selected_results = category_results[:3]
+            if expanded:
+                selected_results = category_results[:12]
+            else:
+                selected_results = category_results[:3]
         else:
             selected_results = category_results[:12]
 
