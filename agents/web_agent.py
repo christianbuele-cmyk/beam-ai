@@ -9,7 +9,12 @@ class WebAgent:
 
         message_lower = message.lower()
 
-        if "noticias" in message_lower:
+        if any(term in message_lower for term in [
+            "noticias",
+            "news",
+            "actualités",
+            "actualites"
+        ]):
 
             if "openai" in message_lower:
                 results = search_news("OpenAI")
@@ -144,7 +149,12 @@ class WebAgent:
         else:
             results = search_web(message)
 
-        if "noticias" in message_lower:
+        if any(term in message_lower for term in [
+            "noticias",
+            "news",
+            "actualités",
+            "actualites"
+        ]):
             prompt = f"""
 Responde a la petición del usuario utilizando únicamente las noticias proporcionadas.
 
@@ -175,7 +185,7 @@ Instrucciones:
 - No menciones noticias antiguas si existen noticias más recientes y relevantes.
 - No utilices Markdown, asteriscos, almohadillas ni otros símbolos de formato.
 - Incluye la URL original de cada noticia exactamente como aparece en los datos proporcionados.
-- Responde en el idioma utilizado por el usuario.
+- Respeta estrictamente cualquier instrucción de idioma incluida en la petición del usuario. Si la petición incluye una instrucción explícita para responder en español, inglés o francés, esa instrucción tiene prioridad sobre el idioma en el que esté escrita la pregunta. Si no existe una instrucción explícita de idioma, responde en el idioma utilizado por el usuario.
 - No añadas datos que no estén presentes en las noticias proporcionadas.
 """
         else:

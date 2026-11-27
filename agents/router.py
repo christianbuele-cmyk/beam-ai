@@ -25,7 +25,12 @@ class Router:
         if "calcula" in message_lower:
             return self.calculator.process(message)
 
-        if "noticias" in message_lower:
+        if any(term in message_lower for term in [
+            "noticias",
+            "news",
+            "actualités",
+            "actualites"
+        ]):
             return self.web_agent.process(message)
 
         current_intent = any(term in message_lower for term in [
