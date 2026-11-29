@@ -22,8 +22,9 @@ class Router:
     ):
         message_lower = message.lower()
 
-        if "calcula" in message_lower:
-            return self.calculator.process(message)
+        # Seguridad: CalculatorAgent desactivado temporalmente.
+        # if "calcula" in message_lower:
+        #     return self.calculator.process(message)
 
         if any(term in message_lower for term in [
             "noticias",
