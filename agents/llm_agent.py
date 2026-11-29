@@ -1,6 +1,7 @@
 import os
 import time
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from google import genai
 from google.genai import types
@@ -99,7 +100,7 @@ def ask_llm(prompt, tone="profesional", agent_name="BRLOX AI"):
         tone_instructions["profesional"]
     )
 
-    now = datetime.now()
+    now = datetime.now(ZoneInfo("Europe/Madrid"))
 
     fecha_actual = now.strftime("%d/%m/%Y")
     hora_actual = now.strftime("%H:%M")
