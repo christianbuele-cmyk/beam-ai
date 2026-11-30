@@ -24,6 +24,13 @@ from agents.router import Router
 from memory.memory_store import load_memory, save_memory, delete_memory
 from memory.reminder_store import get_due_reminders, mark_reminder_sent
 from database import get_db_connection
+from auth.session_store import (
+    create_auth_session,
+    validate_auth_session,
+    revoke_auth_session,
+    revoke_all_auth_sessions,
+
+)
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -81,16 +88,52 @@ class ShortcutUpdate(BaseModel):
 
 @app.middleware("http")
 async def add_session_cookie(request: Request, call_next):
-    session_id = request.cookies.get(SESSION_COOKIE, "")
-    is_new_session = not SESSION_ID_PATTERN.fullmatch(session_id)
-    if is_new_session:
+    cookie_value = request.cookies.get(SESSION_COOKIE, "")
+
+    session_id = ""
+    is_new_session = False
+
+    request.state.is_authenticated = False
+    request.state.account_email = None
+    request.state.auth_token = None
+
+    if cookie_value.startswith("auth:"):
+        auth_token = cookie_value[5:]
+        auth_session = validate_auth_session(auth_token)
+
+        if auth_session is not None:
+            session_id = str(auth_session["session_id"])
+            request.state.is_authenticated = True
+            request.state.account_email = str(
+                auth_session["account_email"]
+            )
+            request.state.auth_token = auth_token
+        else:
+            session_id = secrets.token_urlsafe(32)
+            is_new_session = True
+
+    elif SESSION_ID_PATTERN.fullmatch(cookie_value):
+        session_id = cookie_value
+
+    else:
         session_id = secrets.token_urlsafe(32)
+        is_new_session = True
+
     request.state.session_id = session_id
 
     response = await call_next(request)
+
     if is_new_session:
-        forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip()
-        is_https = request.url.scheme == "https" or forwarded_proto == "https"
+        forwarded_proto = request.headers.get(
+            "x-forwarded-proto",
+            ""
+        ).split(",")[0].strip()
+
+        is_https = (
+            request.url.scheme == "https"
+            or forwarded_proto == "https"
+        )
+
         response.set_cookie(
             key=SESSION_COOKIE,
             value=session_id,
@@ -100,6 +143,7 @@ async def add_session_cookie(request: Request, call_next):
             path="/",
             max_age=60 * 60 * 24 * 365,
         )
+
     return response
 
 
@@ -124,6 +168,20 @@ def initialize_database():
                 salt TEXT NOT NULL,
                 password_hash TEXT NOT NULL,
                 created_at INTEGER NOT NULL
+            )
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS auth_sessions (
+                token_hash TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                session_id TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                expires_at INTEGER NOT NULL,
+                revoked_at INTEGER,
+                last_used_at INTEGER NOT NULL
             )
             """
         )
@@ -831,6 +889,11 @@ async def login(request: Request):
             detail="La cuenta no tiene una sesión válida asociada."
         )
 
+    auth_token = create_auth_session(
+        account_email=email,
+        session_id=original_session_id
+    )
+
     response = JSONResponse({
         "logged_in": True
     })
@@ -847,12 +910,12 @@ async def login(request: Request):
 
     response.set_cookie(
         key=SESSION_COOKIE,
-        value=original_session_id,
+        value=f"auth:{auth_token}",
         httponly=True,
         secure=is_https,
         samesite="lax",
         path="/",
-        max_age=60 * 60 * 24 * 365,
+        max_age=60 * 60 * 24 * 7,
     )
 
     return response
@@ -937,26 +1000,20 @@ async def change_password(request: Request):
             detail="La nueva contraseña debe tener al menos 8 caracteres."
         )
 
-    key = session_key(request)
-    profile = read_json(
-        session_file(PROFILE_DIR, key),
-        None
-    )
-
-    if not isinstance(profile, dict) or not profile:
+    if not getattr(request.state, "is_authenticated", False):
         raise HTTPException(
             status_code=401,
-            detail="No se ha encontrado una sesión de usuario válida."
+            detail="Se requiere una sesión autenticada."
         )
 
     email = normalize_email(
-        str(profile.get("email", ""))
+        str(getattr(request.state, "account_email", "") or "")
     )
 
     if not email:
         raise HTTPException(
-            status_code=400,
-            detail="La cuenta no tiene un correo electrónico asociado."
+            status_code=401,
+            detail="La sesión autenticada no tiene una cuenta asociada."
         )
 
     account = get_account_from_db(email)
@@ -987,6 +1044,7 @@ async def change_password(request: Request):
         password_hash=credentials["password_hash"]
     )
 
+    revoke_all_auth_sessions(email)
 
     return {
         "password_changed": True
@@ -1091,6 +1149,8 @@ async def reset_password(request: Request):
         password_hash=credentials["password_hash"]
     )
 
+    revoke_all_auth_sessions(email)
+
     reset_data["used"] = True
 
     write_json(
@@ -1111,6 +1171,15 @@ async def reset_password(request: Request):
     return response
 @app.post("/logout")
 def logout(request: Request):
+    auth_token = getattr(
+        request.state,
+        "auth_token",
+        None
+    )
+
+    if auth_token:
+        revoke_auth_session(auth_token)
+
     response = JSONResponse({
         "logged_out": True
     })
