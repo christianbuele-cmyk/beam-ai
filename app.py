@@ -123,7 +123,11 @@ async def add_session_cookie(request: Request, call_next):
 
     response = await call_next(request)
 
-    if is_new_session:
+    if is_new_session and not getattr(
+        request.state,
+        "auth_cookie_set",
+        False
+    ):
         forwarded_proto = request.headers.get(
             "x-forwarded-proto",
             ""
@@ -146,7 +150,6 @@ async def add_session_cookie(request: Request, call_next):
 
     return response
 
-
 def session_key(request: Request) -> str:
     """Return a non-reversible storage key for this browser session."""
     session_id = request.state.session_id
@@ -155,10 +158,41 @@ def session_key(request: Request) -> str:
     return hashlib.sha256(session_id.encode("utf-8")).hexdigest()
 
 
+def require_authenticated_user(request: Request) -> dict:
+    """Require a valid authenticated account session."""
+    if not getattr(request.state, "is_authenticated", False):
+        raise HTTPException(
+            status_code=401,
+            detail="Autenticación requerida."
+        )
+
+    account_email = getattr(request.state, "account_email", None)
+    session_id = getattr(request.state, "session_id", None)
+
+    if not account_email or not session_id:
+        raise HTTPException(
+            status_code=401,
+            detail="Sesión autenticada no válida."
+        )
+
+    if not SESSION_ID_PATTERN.fullmatch(session_id):
+        raise HTTPException(
+            status_code=401,
+            detail="Sesión autenticada no válida."
+        )
+
+    return {
+        "account_email": account_email,
+        "session_id": session_id
+    }
+
+
 def session_file(directory: Path, key: str) -> Path:
     return directory / f"{key}.json"
 
+
 def initialize_database():
+
     with get_db_connection() as connection:
         connection.execute(
             """
@@ -599,6 +633,8 @@ def chat(
 
 @app.get("/reminders/due")
 def get_session_due_reminders(request: Request):
+    require_authenticated_user(request)
+
     key = session_key(request)
 
     reminders = [
@@ -614,6 +650,8 @@ def get_session_due_reminders(request: Request):
 
 @app.post("/reminders/{reminder_id}/sent")
 def confirm_reminder_sent(reminder_id: str, request: Request):
+    require_authenticated_user(request)
+
     key = session_key(request)
 
     mark_reminder_sent(
@@ -625,13 +663,18 @@ def confirm_reminder_sent(reminder_id: str, request: Request):
 
 @app.get("/shortcuts")
 def get_shortcuts(request: Request):
+    require_authenticated_user(request)
+
     buttons = load_buttons(session_key(request))
     return JSONResponse(buttons, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/shortcuts")
 def create_shortcut(request: Request, shortcut: ShortcutCreate):
+    require_authenticated_user(request)
+
     name = shortcut.name.strip()
+
     emoji = shortcut.emoji.strip()
     instruction = shortcut.instruction.strip()
     if not name or not instruction:
@@ -652,6 +695,8 @@ def create_shortcut(request: Request, shortcut: ShortcutCreate):
 
 @app.put("/shortcuts/{shortcut_id}")
 def update_shortcut(request: Request, shortcut_id: str, shortcut: ShortcutUpdate):
+    require_authenticated_user(request)
+
     key = session_key(request)
     buttons = load_buttons(key)
     for button in buttons:
@@ -668,7 +713,10 @@ def update_shortcut(request: Request, shortcut_id: str, shortcut: ShortcutUpdate
 
 @app.delete("/shortcuts/{shortcut_id}")
 def delete_shortcut(request: Request, shortcut_id: str):
+    require_authenticated_user(request)
+
     key = session_key(request)
+
     buttons = load_buttons(key)
     updated_buttons = [button for button in buttons if button["id"] != shortcut_id]
     if len(updated_buttons) == len(buttons):
@@ -679,6 +727,8 @@ def delete_shortcut(request: Request, shortcut_id: str):
 
 @app.get("/user")
 def get_user(request: Request):
+    require_authenticated_user(request)
+
     session_id = request.state.session_id
 
     user = get_profile_from_db(session_id)
@@ -783,9 +833,27 @@ async def save_user(request: Request):
     if not isinstance(existing_profile, dict) or not existing_profile:
         existing_profile = read_json(profile_path, None)
 
-    existing_db_account = get_account_from_db(email)
+    is_existing_profile = (
+        isinstance(existing_profile, dict)
+        and bool(existing_profile)
+    )
 
-    if not isinstance(existing_profile, dict) or not existing_profile:
+    if is_existing_profile:
+        auth_user = require_authenticated_user(request)
+        authenticated_email = normalize_email(
+            str(auth_user["account_email"])
+        )
+
+        if authenticated_email != email:
+            raise HTTPException(
+                status_code=403,
+                detail="No puedes modificar el perfil de otra cuenta."
+            )
+
+    existing_db_account = get_account_from_db(email)
+    account_created = False
+
+    if not is_existing_profile:
         if existing_db_account is not None:
             account_session_id = str(existing_db_account["session_id"])
 
@@ -827,6 +895,8 @@ async def save_user(request: Request):
                 password_hash=credentials["password_hash"]
             )
 
+            account_created = True
+
             write_json(account_path, account)
 
     user["name"] = name
@@ -843,6 +913,41 @@ async def save_user(request: Request):
 
     write_json(profile_path, user)
   
+    if account_created:
+        auth_token = create_auth_session(
+            account_email=email,
+            session_id=session_id
+        )
+
+        response = JSONResponse({
+            "saved": True,
+            "logged_in": True
+        })
+
+        forwarded_proto = request.headers.get(
+            "x-forwarded-proto",
+            ""
+        ).split(",")[0].strip()
+
+        is_https = (
+            request.url.scheme == "https"
+            or forwarded_proto == "https"
+        )
+
+        response.set_cookie(
+            key=SESSION_COOKIE,
+            value=f"auth:{auth_token}",
+            httponly=True,
+            secure=is_https,
+            samesite="lax",
+            path="/",
+            max_age=60 * 60 * 24 * 7,
+        )
+
+        request.state.auth_cookie_set = True
+
+        return response
+
     return {"saved": True}
 @app.post("/login")
 async def login(request: Request):
@@ -1000,21 +1105,11 @@ async def change_password(request: Request):
             detail="La nueva contraseña debe tener al menos 8 caracteres."
         )
 
-    if not getattr(request.state, "is_authenticated", False):
-        raise HTTPException(
-            status_code=401,
-            detail="Se requiere una sesión autenticada."
-        )
+    auth_user = require_authenticated_user(request)
 
     email = normalize_email(
-        str(getattr(request.state, "account_email", "") or "")
+        str(auth_user["account_email"])
     )
-
-    if not email:
-        raise HTTPException(
-            status_code=401,
-            detail="La sesión autenticada no tiene una cuenta asociada."
-        )
 
     account = get_account_from_db(email)
 
@@ -1193,6 +1288,7 @@ def logout(request: Request):
     return response
 @app.get("/export-data")
 def export_user_data(request: Request):
+    require_authenticated_user(request)
     key = session_key(request)
 
     profile = read_json(
@@ -1242,6 +1338,7 @@ def export_user_data(request: Request):
 
 @app.delete("/user")
 def delete_user(request: Request):
+    require_authenticated_user(request)
     key = session_key(request)
 
     user_files = [
@@ -1269,6 +1366,7 @@ def delete_user(request: Request):
     return response
 @app.get("/memory")
 def get_memory(request: Request):
+    require_authenticated_user(request)
     key = session_key(request)
     memory = load_memory(key)
 
@@ -1294,6 +1392,8 @@ def get_memory(request: Request):
 
 @app.put("/memory")
 async def update_memory(request: Request):
+    require_authenticated_user(request)
+
     try:
         data = await request.json()
     except (json.JSONDecodeError, UnicodeDecodeError):
@@ -1326,6 +1426,8 @@ async def update_conversation_pinned(
     conversation_id: str,
     request: Request
 ):
+    require_authenticated_user(request)
+
     try:
         data = await request.json()
     except (json.JSONDecodeError, UnicodeDecodeError):
@@ -1386,6 +1488,8 @@ async def update_conversation_title(
     conversation_id: str,
     request: Request
 ):
+    require_authenticated_user(request)
+
     try:
         data = await request.json()
     except (json.JSONDecodeError, UnicodeDecodeError):
@@ -1451,6 +1555,8 @@ def delete_memory_conversation(
     conversation_id: str,
     request: Request
 ):
+    require_authenticated_user(request)
+
     key = session_key(request)
     memory = load_memory(key)
 
@@ -1490,7 +1596,10 @@ def delete_memory_conversation(
 
 @app.delete("/memory")
 def reset_memory(request: Request):
+    require_authenticated_user(request)
+
     key = session_key(request)
+
 
     try:
         delete_memory(key)
