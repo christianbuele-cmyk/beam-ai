@@ -21441,6 +21441,54 @@ if (aboutModalEnter) {
     });
 }
 
+async function checkDueReminders() {
+    if (!("Notification" in window)) {
+        return;
+    }
+
+    if (Notification.permission !== "granted") {
+        return;
+    }
+
+    try {
+        const response = await fetch("/reminders/due", {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            return;
+        }
+
+        const reminders = await response.json();
+
+        for (const reminder of reminders) {
+            new Notification("BRLOX AI", {
+                body: reminder.message
+            });
+
+            const sentResponse = await fetch(
+                `/reminders/${encodeURIComponent(reminder.id)}/sent`,
+                {
+                    method: "POST",
+                    cache: "no-store"
+                }
+            );
+
+            if (!sentResponse.ok) {
+                console.error(
+                    "No se pudo marcar el recordatorio como enviado:",
+                    reminder.id
+                );
+            }
+        }
+    } catch (error) {
+        console.error("Error checking reminders:", error);
+    }
+}
+
+setInterval(checkDueReminders, 10000);
+checkDueReminders();
+
 </script>
 </body>
 </html>

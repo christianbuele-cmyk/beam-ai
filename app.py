@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 from agents.router import Router
 from memory.memory_store import load_memory, save_memory, delete_memory
+from memory.reminder_store import get_due_reminders, mark_reminder_sent
 from database import get_db_connection
 
 
@@ -157,6 +158,19 @@ def initialize_database():
                 shortcuts_json TEXT NOT NULL,
                 created_at INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL
+            )
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS reminders (
+                id TEXT PRIMARY KEY,
+                session_key TEXT NOT NULL,
+                message TEXT NOT NULL,
+                remind_at INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                created_at INTEGER NOT NULL
             )
             """
         )
@@ -524,6 +538,32 @@ def chat(
         "user": message,
         "assistant": response
     }
+
+@app.get("/reminders/due")
+def get_session_due_reminders(request: Request):
+    key = session_key(request)
+
+    reminders = [
+        reminder
+        for reminder in get_due_reminders()
+        if reminder["session_key"] == key
+    ]
+
+    return JSONResponse(
+        reminders,
+        headers={"Cache-Control": "no-store"}
+    )
+
+@app.post("/reminders/{reminder_id}/sent")
+def confirm_reminder_sent(reminder_id: str, request: Request):
+    key = session_key(request)
+
+    mark_reminder_sent(
+        reminder_id,
+        key
+    )
+
+    return {"sent": True}
 
 @app.get("/shortcuts")
 def get_shortcuts(request: Request):

@@ -2,7 +2,7 @@ import re
 from agents.assistant import AssistantAgent
 from agents.calculator import CalculatorAgent
 from agents.web_agent import WebAgent
-
+from agents.reminder import ReminderAgent
 
 class Router:
 
@@ -10,6 +10,7 @@ class Router:
         self.assistant = AssistantAgent()
         self.calculator = CalculatorAgent()
         self.web_agent = WebAgent()
+        self.reminder = ReminderAgent()
 
     def process(
         self,
@@ -25,6 +26,20 @@ class Router:
         # Seguridad: CalculatorAgent desactivado temporalmente.
         # if "calcula" in message_lower:
         #     return self.calculator.process(message)
+
+        if any(term in message_lower for term in [
+            "avísame",
+            "avisame",
+            "recuérdame",
+            "recuerdame"
+        ]):
+            reminder_response = self.reminder.process(
+                message,
+                session_key
+            )
+
+            if reminder_response:
+                return reminder_response
 
         if any(term in message_lower for term in [
             "noticias",
