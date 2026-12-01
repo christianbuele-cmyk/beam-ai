@@ -12238,40 +12238,66 @@ async function deleteMemoryConversation(
     }
 }
 function renderMemoryHistory(conversations) {
+
     const list = document.getElementById("memoryHistoryList");
 
     if (!list) {
         return;
     }
 
-    if (!Array.isArray(conversations) || conversations.length === 0) {
-        list.innerHTML = `
-            <div style="
-                color:#8f96a3;
-                font-size:13px;
-                padding:20px 0;
-                text-align:center;
-            ">
-                ${t("memoryHistorySearchEmpty")}
-            </div>
-        `;
+    list.replaceChildren();
+
+    if (
+        !Array.isArray(conversations) ||
+        conversations.length === 0
+    ) {
+
+        const emptyMessage = document.createElement("div");
+
+        emptyMessage.textContent = t("memoryHistorySearchEmpty");
+
+        Object.assign(emptyMessage.style, {
+            color: "#8f96a3",
+            fontSize: "13px",
+            padding: "20px 0",
+            textAlign: "center"
+        });
+
+        list.appendChild(emptyMessage);
+
         return;
     }
 
-    list.innerHTML = conversations.map(conversation => {
+    conversations.forEach(conversation => {
+
+        if (!conversation || typeof conversation !== "object") {
+            return;
+        }
+
+        const conversationId = String(
+            conversation.id || ""
+        );
+
+        if (!conversationId) {
+            return;
+        }
+
         const messages =
             Array.isArray(conversation.messages)
                 ? conversation.messages
                 : [];
 
         const firstUserMessage = messages.find(
-            item => item.role === "user"
+            item =>
+                item &&
+                item.role === "user"
         );
 
         let title =
             conversation.custom_title
                 ? String(conversation.custom_title)
-                : firstUserMessage && firstUserMessage.content
+                : firstUserMessage &&
+                  firstUserMessage.content
                     ? String(firstUserMessage.content)
                     : String(
                         conversation.title ||
@@ -12283,25 +12309,28 @@ function renderMemoryHistory(conversations) {
             ""
         );
 
-const questionMarker = title.match(
-    /(?:Pregunta|Question)\s*:\s*/i
-);
+        const questionMarker = title.match(
+            /(?:Pregunta|Question)\s*:\s*/i
+        );
 
-if (questionMarker) {
-    title = title
-        .substring(
-            questionMarker.index +
-            questionMarker[0].length
-        )
-        .trim();
-}
+        if (questionMarker) {
+
+            title = title
+                .substring(
+                    questionMarker.index +
+                    questionMarker[0].length
+                )
+                .trim();
+
+        }
 
         if (title.length > 70) {
             title = title.substring(0, 67) + "...";
         }
 
-        const updatedAt =
-            Number(conversation.updated_at || 0);
+        const updatedAt = Number(
+            conversation.updated_at || 0
+        );
 
         const dateText = updatedAt
             ? new Date(updatedAt * 1000)
@@ -12315,175 +12344,367 @@ if (questionMarker) {
 
         const messageCount = messages.length;
 
-        return `
-            <div
-                onclick="selectMemoryConversation('${conversation.id}')"
-                style="
-                    position:relative;
-                    padding:16px;
-                    padding-right:48px;
-                    margin-bottom:10px;
-                    background:#1d2027;
-                    border:1px solid ${conversation.pinned === true ? "#2f80ed" : "#292c33"};
-                    border-radius:12px;
-                    cursor:pointer;
-                "
-            >
-                <button
-                    type="button"
-                    onclick="toggleConversationMenu(event, '${conversation.id}')"
-                    aria-label="Opciones"
-                    style="
-                        position:absolute;
-                        top:10px;
-                        right:70px;
-                        width:30px;
-                        height:30px;
-                        padding:0;
-                        display:flex;
-                        align-items:center;
-                        justify-content:center;
-                        background:transparent;
-                        border:none;
-                        border-radius:8px;
-                        color:#8f96a3;
-                        font-size:20px;
-                        line-height:1;
-                        cursor:pointer;
-                    "
-                >⋯</button>
+        const card = document.createElement("div");
 
-                <button
-                    type="button"
-                    onclick="deleteMemoryConversation(event, '${conversation.id}')"
-                    aria-label="${t("conversationDelete")}"
-                    title="${t("conversationDelete")}"
-                    style="
-                        position:absolute;
-                        top:10px;
-                        right:40px;
-                        width:30px;
-                        height:30px;
-                        padding:0;
-                        display:flex;
-                        align-items:center;
-                        justify-content:center;
-                        background:transparent;
-                        border:none;
-                        border-radius:8px;
-                        color:#8f96a3;
-                        font-size:15px;
-                        line-height:1;
-                        cursor:pointer;
-                    "
-                >
-                    <svg viewBox="0 0 24 24" width="15" height="15"
-                         fill="none" stroke="currentColor" stroke-width="1.8"
-                         stroke-linecap="round" stroke-linejoin="round"
-                         aria-hidden="true">
-                        <path d="M3 6h18"></path>
-                        <path d="M8 6V4h8v2"></path>
-                        <path d="M19 6l-1 14H6L5 6"></path>
-                        <path d="M10 10v6"></path>
-                        <path d="M14 10v6"></path>
-                    </svg>
-                </button>
+        Object.assign(card.style, {
+            position: "relative",
+            padding: "16px",
+            paddingRight: "48px",
+            marginBottom: "10px",
+            background: "#1d2027",
+            border:
+                conversation.pinned === true
+                    ? "1px solid #2f80ed"
+                    : "1px solid #292c33",
+            borderRadius: "12px",
+            cursor: "pointer"
+        });
 
-                <div
-                    id="conversationMenu-${conversation.id}"
-                    onclick="event.stopPropagation()"
-                    style="
-                        display:none;
-                        position:absolute;
-                        top:42px;
-                        right:10px;
-                        z-index:20;
-                        min-width:190px;
-                        padding:6px;
-                        background:#24272f;
-                        border:1px solid #353943;
-                        border-radius:10px;
-                        box-shadow:0 10px 25px rgba(0,0,0,0.35);
-                    "
-                >
-                    <button
-                        type="button"
-                        onclick="togglePinnedConversation(event, '${conversation.id}', ${conversation.pinned === true})"
-                        style="
-                            width:100%;
-                            padding:10px 12px;
-                            display:flex;
-                            align-items:center;
-                            gap:9px;
-                            background:transparent;
-                            border:none;
-                            border-radius:7px;
-                            color:#eeeeee;
-                            font-size:13px;
-                            text-align:left;
-                            cursor:pointer;
-                        "
-                    >
-                        <span></span>
-                        <span>
-                            ${conversation.pinned === true
-                                ? t("conversationUnpin")
-                                : t("conversationPin")}
-                        </span>
-                    </button>
+        card.addEventListener("click", () => {
+            selectMemoryConversation(conversationId);
+        });
 
-                    <button
-                        type="button"
-                        onclick="renameMemoryConversation(event, '${conversation.id}')"
-                        style="
-                            width:100%;
-                            padding:10px 12px;
-                            display:flex;
-                            align-items:center;
-                            gap:9px;
-                            background:transparent;
-                            border:none;
-                            border-radius:7px;
-                            color:#eeeeee;
-                            font-size:13px;
-                            text-align:left;
-                            cursor:pointer;
-                        "
-                    >
-                        <span></span>
-                        <span>${t("conversationRename")}</span>
-                    </button>
+        const optionsButton =
+            document.createElement("button");
 
-                </div>
-                <div style="
-                    color:#eeeeee;
-                    font-size:14px;
-                    font-weight:600;
-                    line-height:1.4;
-                    margin-bottom:8px;
-                ">
-                    ${title}
-                </div>
+        optionsButton.type = "button";
+        optionsButton.textContent = "⋯";
+        optionsButton.setAttribute(
+            "aria-label",
+            "Opciones"
+        );
 
-                <div style="
-                    display:flex;
-                    justify-content:space-between;
-                    gap:12px;
-                    color:#8f96a3;
-                    font-size:12px;
-                ">
-                    <span>
-                        ${messageCount === 1
-                            ? "1 mensaje"
-                            : `${messageCount} mensajes`}
-                    </span>
+        Object.assign(optionsButton.style, {
+            position: "absolute",
+            top: "10px",
+            right: "70px",
+            width: "30px",
+            height: "30px",
+            padding: "0",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "transparent",
+            border: "none",
+            borderRadius: "8px",
+            color: "#8f96a3",
+            fontSize: "20px",
+            lineHeight: "1",
+            cursor: "pointer"
+        });
 
-                    <span>${dateText}</span>
-                </div>
-            </div>
-        `;    }).join("");
+        optionsButton.addEventListener(
+            "click",
+            event => {
+                toggleConversationMenu(
+                    event,
+                    conversationId
+                );
+            }
+        );
+
+        const deleteButton =
+            document.createElement("button");
+
+        deleteButton.type = "button";
+
+        const deleteLabel = String(
+            t("conversationDelete")
+        );
+
+        deleteButton.setAttribute(
+            "aria-label",
+            deleteLabel
+        );
+
+        deleteButton.title = deleteLabel;
+
+        Object.assign(deleteButton.style, {
+            position: "absolute",
+            top: "10px",
+            right: "40px",
+            width: "30px",
+            height: "30px",
+            padding: "0",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "transparent",
+            border: "none",
+            borderRadius: "8px",
+            color: "#8f96a3",
+            fontSize: "15px",
+            lineHeight: "1",
+            cursor: "pointer"
+        });
+
+        const deleteIcon = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "svg"
+        );
+
+        deleteIcon.setAttribute("viewBox", "0 0 24 24");
+        deleteIcon.setAttribute("width", "15");
+        deleteIcon.setAttribute("height", "15");
+        deleteIcon.setAttribute("fill", "none");
+        deleteIcon.setAttribute(
+            "stroke",
+            "currentColor"
+        );
+        deleteIcon.setAttribute(
+            "stroke-width",
+            "1.8"
+        );
+        deleteIcon.setAttribute(
+            "stroke-linecap",
+            "round"
+        );
+        deleteIcon.setAttribute(
+            "stroke-linejoin",
+            "round"
+        );
+        deleteIcon.setAttribute(
+            "aria-hidden",
+            "true"
+        );
+
+        [
+            {
+                name: "path",
+                attributes: {
+                    d: "M3 6h18"
+                }
+            },
+            {
+                name: "path",
+                attributes: {
+                    d: "M8 6V4h8v2"
+                }
+            },
+            {
+                name: "path",
+                attributes: {
+                    d: "M19 6l-1 14H6L5 6"
+                }
+            },
+            {
+                name: "path",
+                attributes: {
+                    d: "M10 10v6"
+                }
+            },
+            {
+                name: "path",
+                attributes: {
+                    d: "M14 10v6"
+                }
+            }
+        ].forEach(iconPart => {
+
+            const element = document.createElementNS(
+                "http://www.w3.org/2000/svg",
+                iconPart.name
+            );
+
+            Object.entries(
+                iconPart.attributes
+            ).forEach(([name, value]) => {
+                element.setAttribute(name, value);
+            });
+
+            deleteIcon.appendChild(element);
+
+        });
+
+        deleteButton.appendChild(deleteIcon);
+
+        deleteButton.addEventListener(
+            "click",
+            event => {
+                deleteMemoryConversation(
+                    event,
+                    conversationId
+                );
+            }
+        );
+
+        const menu = document.createElement("div");
+
+        menu.id = `conversationMenu-${conversationId}`;
+
+        Object.assign(menu.style, {
+            display: "none",
+            position: "absolute",
+            top: "42px",
+            right: "10px",
+            zIndex: "20",
+            minWidth: "190px",
+            padding: "6px",
+            background: "#24272f",
+            border: "1px solid #353943",
+            borderRadius: "10px",
+            boxShadow:
+                "0 10px 25px rgba(0,0,0,0.35)"
+        });
+
+        menu.addEventListener(
+            "click",
+            event => {
+                event.stopPropagation();
+            }
+        );
+
+        const pinnedButton =
+            document.createElement("button");
+
+        pinnedButton.type = "button";
+
+        Object.assign(pinnedButton.style, {
+            width: "100%",
+            padding: "10px 12px",
+            display: "flex",
+            alignItems: "center",
+            gap: "9px",
+            background: "transparent",
+            border: "none",
+            borderRadius: "7px",
+            color: "#eeeeee",
+            fontSize: "13px",
+            textAlign: "left",
+            cursor: "pointer"
+        });
+
+        const pinnedIcon =
+            document.createElement("span");
+
+        const pinnedText =
+            document.createElement("span");
+
+        pinnedText.textContent =
+            conversation.pinned === true
+                ? t("conversationUnpin")
+                : t("conversationPin");
+
+        pinnedButton.append(
+            pinnedIcon,
+            pinnedText
+        );
+
+        pinnedButton.addEventListener(
+            "click",
+            event => {
+                togglePinnedConversation(
+                    event,
+                    conversationId,
+                    conversation.pinned === true
+                );
+            }
+        );
+
+        const renameButton =
+            document.createElement("button");
+
+        renameButton.type = "button";
+
+        Object.assign(renameButton.style, {
+            width: "100%",
+            padding: "10px 12px",
+            display: "flex",
+            alignItems: "center",
+            gap: "9px",
+            background: "transparent",
+            border: "none",
+            borderRadius: "7px",
+            color: "#eeeeee",
+            fontSize: "13px",
+            textAlign: "left",
+            cursor: "pointer"
+        });
+
+        const renameIcon =
+            document.createElement("span");
+
+        const renameText =
+            document.createElement("span");
+
+        renameText.textContent =
+            t("conversationRename");
+
+        renameButton.append(
+            renameIcon,
+            renameText
+        );
+
+        renameButton.addEventListener(
+            "click",
+            event => {
+                renameMemoryConversation(
+                    event,
+                    conversationId
+                );
+            }
+        );
+
+        menu.append(
+            pinnedButton,
+            renameButton
+        );
+
+        const titleElement =
+            document.createElement("div");
+
+        titleElement.textContent = title;
+
+        Object.assign(titleElement.style, {
+            color: "#eeeeee",
+            fontSize: "14px",
+            fontWeight: "600",
+            lineHeight: "1.4",
+            marginBottom: "8px"
+        });
+
+        const metadata =
+            document.createElement("div");
+
+        Object.assign(metadata.style, {
+            display: "flex",
+            justifyContent: "space-between",
+            gap: "12px",
+            color: "#8f96a3",
+            fontSize: "12px"
+        });
+
+        const messageCountElement =
+            document.createElement("span");
+
+        messageCountElement.textContent =
+            messageCount === 1
+                ? "1 mensaje"
+                : `${messageCount} mensajes`;
+
+        const dateElement =
+            document.createElement("span");
+
+        dateElement.textContent = dateText;
+
+        metadata.append(
+            messageCountElement,
+            dateElement
+        );
+
+        card.append(
+            optionsButton,
+            deleteButton,
+            menu,
+            titleElement,
+            metadata
+        );
+
+        list.appendChild(card);
+
+    });
+
 }
-
 let memoryPinnedFilterActive = false;
 
 function toggleMemoryPinnedFilter() {
