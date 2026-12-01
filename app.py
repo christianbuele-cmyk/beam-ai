@@ -596,13 +596,21 @@ def save_buttons(key: str, buttons):
 @app.get("/chat")
 
 def chat(
+
     request: Request,
+
     message: str,
+
     tone: str = "Profesional",
+
     agent_name: str = "BRLOX AI",
+
     conversation_id: str = ""
+
 ):
-    
+
+    require_authenticated_user(request)
+
     clean_agent_name = agent_name.strip() or "BRLOX AI"
 
     session_id = request.state.session_id
@@ -1687,7 +1695,11 @@ def reverse_geocode(lat: float, lon: float, language: str = "es"):
             "label": ""
         }
 @app.post("/support-request")
+
 async def create_support_request(request: Request):
+
+    require_authenticated_user(request)
+
     try:
         data = await request.json()
     except (json.JSONDecodeError, UnicodeDecodeError):
