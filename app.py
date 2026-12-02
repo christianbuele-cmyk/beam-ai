@@ -194,6 +194,7 @@ def session_file(directory: Path, key: str) -> Path:
 def initialize_database():
 
     with get_db_connection() as connection:
+
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS accounts (
@@ -267,7 +268,19 @@ def initialize_database():
             """
         )
 
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS rate_limits (
+                rate_key TEXT PRIMARY KEY,
+                request_count INTEGER NOT NULL,
+                window_start INTEGER NOT NULL
+            )
+            """
+        )
+
         connection.commit()
+
+
 initialize_database()
 
 
@@ -318,7 +331,69 @@ def create_account_in_db(
             )
         )
         connection.commit()
+def check_rate_limit(
+    rate_key: str,
+    max_requests: int,
+    window_seconds: int
+):
+    now = int(time.time())
+    window_cutoff = now - window_seconds
+    placeholder = "%s" if os.getenv("DATABASE_URL") else "?"
 
+    with get_db_connection() as connection:
+        row = connection.execute(
+            f"""
+            INSERT INTO rate_limits (
+                rate_key,
+                request_count,
+                window_start
+            )
+            VALUES (
+                {placeholder},
+                1,
+                {placeholder}
+            )
+            ON CONFLICT (rate_key)
+            DO UPDATE SET
+                request_count = CASE
+                    WHEN rate_limits.window_start <= {placeholder}
+                    THEN 1
+                    ELSE rate_limits.request_count + 1
+                END,
+                window_start = CASE
+                    WHEN rate_limits.window_start <= {placeholder}
+                    THEN {placeholder}
+                    ELSE rate_limits.window_start
+                END
+            RETURNING request_count, window_start
+            """,
+            (
+                rate_key,
+                now,
+                window_cutoff,
+                window_cutoff,
+                now
+            )
+        ).fetchone()
+
+        connection.commit()
+
+    if row and int(row["request_count"]) > max_requests:
+        retry_after = max(
+            1,
+            int(row["window_start"]) + window_seconds - now
+        )
+
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                "Demasiadas solicitudes. "
+                "Inténtalo de nuevo más tarde."
+            ),
+            headers={
+                "Retry-After": str(retry_after)
+            }
+        )
 def update_account_password_in_db(
     email: str,
     salt: str,
@@ -609,7 +684,21 @@ def chat(
 
 ):
 
-    require_authenticated_user(request)
+    auth_user = require_authenticated_user(request)
+
+    account_email = normalize_email(
+        str(auth_user["account_email"])
+    )
+
+    chat_rate_key = hashlib.sha256(
+        f"chat:{account_email}".encode("utf-8")
+    ).hexdigest()
+
+    check_rate_limit(
+        rate_key=chat_rate_key,
+        max_requests=30,
+        window_seconds=5 * 60
+    )
 
     clean_agent_name = agent_name.strip() or "BRLOX AI"
 
@@ -970,6 +1059,22 @@ async def login(request: Request):
     email = normalize_email(str(data.get("email", "")))
     password = str(data.get("password", ""))
 
+    client_ip = (
+        request.client.host
+        if request.client
+        else "unknown"
+    )
+
+    login_rate_key = hashlib.sha256(
+        f"login:{client_ip}:{email}".encode("utf-8")
+    ).hexdigest()
+
+    check_rate_limit(
+        rate_key=login_rate_key,
+        max_requests=5,
+        window_seconds=15 * 60
+    )
+
     if not email or not password:
         raise HTTPException(
             status_code=400,
@@ -1057,6 +1162,22 @@ async def forgot_password(request: Request):
             status_code=400,
             detail="Introduce un correo electrónico válido."
         )
+
+    client_ip = (
+        request.client.host
+        if request.client
+        else "unknown"
+    )
+
+    forgot_rate_key = hashlib.sha256(
+        f"forgot-password:{client_ip}:{email}".encode("utf-8")
+    ).hexdigest()
+
+    check_rate_limit(
+        rate_key=forgot_rate_key,
+        max_requests=3,
+        window_seconds=60 * 60
+    )
 
     email_key = account_key(email)
     account_path = session_file(ACCOUNT_DIR, email_key)
@@ -1170,6 +1291,22 @@ async def reset_password(request: Request):
             status_code=400,
             detail="Completa todos los campos."
         )
+
+    client_ip = (
+        request.client.host
+        if request.client
+        else "unknown"
+    )
+
+    reset_rate_key = hashlib.sha256(
+        f"reset-password:{client_ip}".encode("utf-8")
+    ).hexdigest()
+
+    check_rate_limit(
+        rate_key=reset_rate_key,
+        max_requests=5,
+        window_seconds=15 * 60
+    )
 
     if len(new_password) < 8:
         raise HTTPException(
@@ -1698,7 +1835,21 @@ def reverse_geocode(lat: float, lon: float, language: str = "es"):
 
 async def create_support_request(request: Request):
 
-    require_authenticated_user(request)
+    auth_user = require_authenticated_user(request)
+
+    account_email = normalize_email(
+        str(auth_user["account_email"])
+    )
+
+    support_rate_key = hashlib.sha256(
+        f"support-request:{account_email}".encode("utf-8")
+    ).hexdigest()
+
+    check_rate_limit(
+        rate_key=support_rate_key,
+        max_requests=10,
+        window_seconds=60 * 60
+    )
 
     try:
         data = await request.json()
