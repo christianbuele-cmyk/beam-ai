@@ -19,7 +19,8 @@ class Router:
         tone="Profesional",
         agent_name="BRLOX AI",
         profile=None,
-        conversation_id=""
+        conversation_id="",
+        language="Auto"
     ):
         message_lower = message.lower()
 
@@ -72,22 +73,17 @@ class Router:
         if (
             has_pending_reminder
             or reminder_hint
-            or (temporal_hint and reminder_context_hint)
+            or temporal_hint
         ):
             reminder_response = self.reminder.process(
                 message,
-                session_key
+                session_key,
+                language
             )
 
             if reminder_response:
                 return reminder_response
-            reminder_response = self.reminder.process(
-                message,
-                session_key
-            )
 
-            if reminder_response:
-                return reminder_response
         if any(term in message_lower for term in [
             "noticias",
             "news",

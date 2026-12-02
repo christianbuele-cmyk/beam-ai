@@ -688,6 +688,8 @@ def chat(
 
     message: str,
 
+    language: str = "Auto",
+
     tone: str = "Profesional",
 
     agent_name: str = "BRLOX AI",
@@ -732,7 +734,8 @@ def chat(
         tone,
         clean_agent_name,
         profile,
-        conversation_id
+        conversation_id,
+        language
     )
 
     return {

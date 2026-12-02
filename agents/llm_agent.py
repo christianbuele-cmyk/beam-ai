@@ -96,7 +96,7 @@ def _parse_reminder_json(raw_response):
     return parsed_response
 
 
-def extract_reminder_intent(message):
+def extract_reminder_intent(message, response_language="Auto"):
     now = datetime.now(ZoneInfo("Europe/Madrid"))
     current_datetime = now.isoformat(timespec="seconds")
 
@@ -115,6 +115,10 @@ Do not return Markdown, explanations, or code blocks.
 User message:
 {message}
 
+
+Requested response language:
+{response_language}
+
 Return exactly these keys:
 
 {{
@@ -122,7 +126,8 @@ Return exactly these keys:
   "message": "short reminder action" or null,
   "remind_at": "ISO 8601 datetime with Europe/Madrid offset" or null,
   "needs_clarification": true or false,
-  "clarification_question": "short question in the user's language" or null
+  "clarification_question": "short question in the user's language" or null,
+  "detected_language": "es" or "en" or "fr"
 }}
 
 Rules:
@@ -146,6 +151,17 @@ Rules:
     to remember, without the time expression.
 11. Do not execute anything and do not claim that a reminder
     has been saved.
+12. detected_language must identify the language used by the user:
+    "es" for Spanish, "en" for English, or "fr" for French.
+13. If Requested response language is "English", translate the
+    message field and clarification_question entirely into English.
+14. If Requested response language is "Español", translate the
+    message field and clarification_question entirely into Spanish.
+15. If Requested response language is "Français", translate the
+    message field and clarification_question entirely into French.
+16. If Requested response language is "Auto", keep message and
+    clarification_question entirely in detected_language.
+17. Never mix languages.
 """
 
     gemini_attributes = {
@@ -226,6 +242,7 @@ Rules:
                 "remind_at": None,
                 "needs_clarification": False,
                 "clarification_question": None,
+                 "detected_language": None,
             }
 def resolve_reminder_clarification(
     original_message,

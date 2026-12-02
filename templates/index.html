@@ -11659,14 +11659,19 @@ const selectedTone =
 const selectedAgentName =
     localStorage.getItem("agentName") || "BRLOX AI";
 
-const response = await fetch(
-    `/chat?message=${encodeURIComponent(languageInstruction + finalMessage)}` +
-    `&language=${encodeURIComponent(currentLanguage)}` +
-    `&tone=${encodeURIComponent(selectedTone)}` +
-    `&agent_name=${encodeURIComponent(selectedAgentName)}` +
-    `&conversation_id=${encodeURIComponent(activeConversationId)}`
-);
-                if (!response.ok) throw new Error("Chat request failed");
+const chatUrl =
+    "/chat?message=" +
+    encodeURIComponent(languageInstruction + finalMessage) +
+    "&language=" +
+    encodeURIComponent(selectedAgentLanguage) +
+    "&tone=" +
+    encodeURIComponent(selectedTone) +
+    "&agent_name=" +
+    encodeURIComponent(selectedAgentName) +
+    "&conversation_id=" +
+    encodeURIComponent(activeConversationId);
+
+const response = await fetch(chatUrl);                if (!response.ok) throw new Error("Chat request failed");
                 const data = await response.json();
                 botMessage.content.textContent = data.assistant;
 botMessage.timestamp.textContent = new Date().toLocaleTimeString([], {
