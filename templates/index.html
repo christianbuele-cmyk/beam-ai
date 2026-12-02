@@ -2982,6 +2982,8 @@ privacyPermissionNotifications:"Notificaciones",
 privacyPermissionAllowed:"Permitido",
 privacyPermissionBlocked:"Bloqueado",
 privacyPermissionAsk:"Preguntar",
+privacyPermissionActivate:"Activar",
+privacyPermissionDeactivate:"Desactivar",
 privacyPermissionUnavailable:"No disponible",
 privacyNotificationBlockedHelp:"Bloqueado. Actívalo desde los permisos del sitio.",
 download:"Descargar",
@@ -3745,6 +3747,8 @@ privacyPermissionNotifications:"Notifications",
 privacyPermissionAllowed:"Allowed",
 privacyPermissionBlocked:"Blocked",
 privacyPermissionAsk:"Ask",
+privacyPermissionActivate:"Enable",
+privacyPermissionDeactivate:"Disable",
 privacyPermissionUnavailable:"Unavailable",
 privacyNotificationBlockedHelp:"Blocked. Enable it from the site permissions.",
 download:"Download",
@@ -4178,6 +4182,8 @@ privacyPermissionNotifications:"Notifications",
 privacyPermissionAllowed:"Autorisé",
 privacyPermissionBlocked:"Bloqué",
 privacyPermissionAsk:"Demander",
+privacyPermissionActivate:"Activer",
+privacyPermissionDeactivate:"Désactiver",
 privacyPermissionUnavailable:"Indisponible",
 privacyNotificationBlockedHelp:"Bloqué. Activez-le dans les autorisations du site.",
 accountDescription:"Votre identité sur la plateforme.",
@@ -8265,26 +8271,42 @@ async function updatePrivacyPermissionStatus() {
     const notificationStatus =
         document.getElementById("privacyNotificationPermissionStatus");
 
+    const notificationButton =
+        document.getElementById("privacyNotificationPermissionButton");
+
     if (locationStatus) {
         if (!navigator.geolocation) {
-            locationStatus.textContent = t("privacyPermissionUnavailable");
-        } else if (navigator.permissions && navigator.permissions.query) {
+            locationStatus.textContent =
+                t("privacyPermissionUnavailable");
+
+        } else if (
+            navigator.permissions &&
+            navigator.permissions.query
+        ) {
             try {
-                const permission = await navigator.permissions.query({
-                    name: "geolocation"
-                });
+                const permission =
+                    await navigator.permissions.query({
+                        name: "geolocation"
+                    });
 
                 if (permission.state === "granted") {
-                    locationStatus.textContent = t("privacyPermissionAllowed");
+                    locationStatus.textContent =
+                        t("privacyPermissionAllowed");
+
                 } else if (permission.state === "denied") {
-                    locationStatus.textContent = t("privacyPermissionBlocked");
+                    locationStatus.textContent =
+                        t("privacyPermissionBlocked");
+
                 } else {
-                    locationStatus.textContent = t("privacyPermissionAsk");
+                    locationStatus.textContent =
+                        t("privacyPermissionAsk");
                 }
+
             } catch (error) {
                 locationStatus.textContent =
                     t("privacyPermissionUnavailable");
             }
+
         } else {
             locationStatus.textContent =
                 t("privacyPermissionUnavailable");
@@ -8292,21 +8314,55 @@ async function updatePrivacyPermissionStatus() {
     }
 
     if (notificationStatus) {
+        const appNotificationsEnabled =
+            localStorage.getItem("privacyNotificationsEnabled") === "true";
+
         if (!("Notification" in window)) {
             notificationStatus.textContent =
                 t("privacyPermissionUnavailable");
+
+            if (notificationButton) {
+                notificationButton.textContent =
+                    t("privacyPermissionActivate");
+                notificationButton.disabled = true;
+            }
+
         } else if (Notification.permission === "granted") {
             notificationStatus.textContent =
                 t("privacyPermissionAllowed");
+
+            if (notificationButton) {
+                notificationButton.textContent =
+                    appNotificationsEnabled
+                        ? t("privacyPermissionDeactivate")
+                        : t("privacyPermissionActivate");
+
+                notificationButton.disabled = false;
+            }
+
         } else if (Notification.permission === "denied") {
             notificationStatus.textContent =
                 t("privacyPermissionBlocked");
+
+            if (notificationButton) {
+                notificationButton.textContent =
+                    t("privacyPermissionActivate");
+                notificationButton.disabled = false;
+            }
+
         } else {
             notificationStatus.textContent =
                 t("privacyPermissionAsk");
+
+            if (notificationButton) {
+                notificationButton.textContent =
+                    t("privacyPermissionActivate");
+                notificationButton.disabled = false;
+            }
         }
     }
 }
+
 function manageLocationPermission() {
     if (!navigator.geolocation) {
         return;
@@ -8344,24 +8400,61 @@ async function manageNotificationPermission() {
     }
 
     try {
-        if (Notification.permission === "default") {
-            await Notification.requestPermission();
+        const appNotificationsEnabled =
+            localStorage.getItem("privacyNotificationsEnabled") === "true";
+
+        // Si BRLOX AI las tiene activadas, el botón actúa como Desactivar.
+        if (
+            Notification.permission === "granted" &&
+            appNotificationsEnabled
+        ) {
+            localStorage.setItem(
+                "privacyNotificationsEnabled",
+                "false"
+            );
+
             await updatePrivacyPermissionStatus();
             return;
         }
 
-        if (Notification.permission === "granted") {
-            if (status) {
-                status.textContent = t("privacyPermissionAllowed");
-            }
+        // Si Edge todavía no ha preguntado, solicitar autorización.
+        if (Notification.permission === "default") {
+            const permission =
+                await Notification.requestPermission();
+
+            localStorage.setItem(
+                "privacyNotificationsEnabled",
+                permission === "granted" ? "true" : "false"
+            );
+
+            await updatePrivacyPermissionStatus();
             return;
         }
 
+        // Edge ya dio permiso, pero BRLOX AI está desactivado.
+        if (Notification.permission === "granted") {
+            localStorage.setItem(
+                "privacyNotificationsEnabled",
+                "true"
+            );
+
+            await updatePrivacyPermissionStatus();
+            return;
+        }
+
+        // Edge ha bloqueado las notificaciones.
         if (Notification.permission === "denied") {
+            localStorage.setItem(
+                "privacyNotificationsEnabled",
+                "false"
+            );
+
             if (status) {
                 status.textContent =
                     t("privacyNotificationBlockedHelp");
             }
+
+            await updatePrivacyPermissionStatus();
             return;
         }
 
@@ -8373,7 +8466,9 @@ async function manageNotificationPermission() {
                 t("privacyPermissionUnavailable");
         }
     }
-}async function openPrivacyPermissionsModal() {
+}
+
+async function openPrivacyPermissionsModal() {
     const modal = document.getElementById("privacyPermissionsModal");
 
     if (!modal) {
@@ -16980,14 +17075,14 @@ if (status) {
         </div>
     </div>
 
-    <button
-        type="button"
-        class="settings-edit"
-        onclick="manageNotificationPermission()"
-        data-i18n="manage"
-    >
-        Gestionar
-    </button>
+<button
+type="button"
+id="privacyNotificationPermissionButton"
+class="settings-edit"
+onclick="manageNotificationPermission()"
+>
+Gestionar
+</button>
 </div>
         <button
             type="button"
@@ -21663,6 +21758,13 @@ if (aboutModalEnter) {
 }
 
 async function checkDueReminders() {
+    const appNotificationsEnabled =
+        localStorage.getItem("privacyNotificationsEnabled") === "true";
+
+    if (!appNotificationsEnabled) {
+        return;
+    }
+
     if (!("Notification" in window)) {
         return;
     }
