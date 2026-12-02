@@ -27,12 +27,53 @@ class Router:
         # if "calcula" in message_lower:
         #     return self.calculator.process(message)
 
-        if any(term in message_lower for term in [
+        reminder_hint = any(term in message_lower for term in [
             "avísame",
             "avisame",
             "recuérdame",
-            "recuerdame"
-        ]):
+            "recuerdame",
+            "recordatorio",
+            "remind me",
+            "reminder",
+            "rappelle-moi",
+            "rappelle moi",
+        ])
+
+        temporal_hint = re.search(
+            r"\b("
+            r"minuto|minutos|minute|minutes|"
+            r"hora|horas|hour|hours|heure|heures|"
+            r"mañana|manana|tomorrow|demain|"
+            r"lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo|"
+            r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
+            r"lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche"
+            r")\b",
+            message_lower
+        ) is not None
+
+        reminder_context_hint = any(term in message_lower for term in [
+            "que no se me olvide",
+            "no quiero olvidarme",
+            "tengo que",
+            "necesito acordarme",
+            "acuérdate",
+            "acuerdate",
+            "don't let me forget",
+            "do not let me forget",
+            "i need to remember",
+            "je dois penser",
+            "ne pas oublier",
+        ])
+
+        has_pending_reminder = (
+            self.reminder.has_pending_clarification(session_key)
+        )
+
+        if (
+            has_pending_reminder
+            or reminder_hint
+            or (temporal_hint and reminder_context_hint)
+        ):
             reminder_response = self.reminder.process(
                 message,
                 session_key
@@ -40,7 +81,13 @@ class Router:
 
             if reminder_response:
                 return reminder_response
+            reminder_response = self.reminder.process(
+                message,
+                session_key
+            )
 
+            if reminder_response:
+                return reminder_response
         if any(term in message_lower for term in [
             "noticias",
             "news",

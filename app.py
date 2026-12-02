@@ -270,6 +270,18 @@ def initialize_database():
 
         connection.execute(
             """
+            CREATE TABLE IF NOT EXISTS pending_reminder_clarifications (
+                session_key TEXT PRIMARY KEY,
+                original_message TEXT NOT NULL,
+                reminder_message TEXT NOT NULL,
+                clarification_question TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                expires_at INTEGER NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
             CREATE TABLE IF NOT EXISTS rate_limits (
                 rate_key TEXT PRIMARY KEY,
                 request_count INTEGER NOT NULL,

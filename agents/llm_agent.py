@@ -1,3 +1,4 @@
+import json
 import os
 import time
 from datetime import datetime
@@ -72,6 +73,188 @@ def ask_grok(prompt: str) -> str:
 
         ai_errors.add(1, grok_attributes)
         raise
+def _parse_reminder_json(raw_response):
+    if not raw_response:
+        return None
+
+    cleaned_response = str(raw_response).strip()
+
+    # Algunos modelos pueden envolver el JSON en Markdown.
+    if cleaned_response.startswith("```"):
+        cleaned_response = cleaned_response.replace("```json", "", 1)
+        cleaned_response = cleaned_response.replace("```", "")
+        cleaned_response = cleaned_response.strip()
+
+    try:
+        parsed_response = json.loads(cleaned_response)
+    except (json.JSONDecodeError, TypeError):
+        return None
+
+    if not isinstance(parsed_response, dict):
+        return None
+
+    return parsed_response
+
+
+def extract_reminder_intent(message):
+    now = datetime.now(ZoneInfo("Europe/Madrid"))
+    current_datetime = now.isoformat(timespec="seconds")
+
+    extraction_prompt = f"""
+You are a reminder intent parser.
+
+Current date and time:
+{current_datetime}
+
+Timezone:
+Europe/Madrid
+
+Analyze the user's message and return ONLY one valid JSON object.
+Do not return Markdown, explanations, or code blocks.
+
+User message:
+{message}
+
+Return exactly these keys:
+
+{{
+  "intent": "create_reminder" or "not_a_reminder",
+  "message": "short reminder action" or null,
+  "remind_at": "ISO 8601 datetime with Europe/Madrid offset" or null,
+  "needs_clarification": true or false,
+  "clarification_question": "short question in the user's language" or null
+}}
+
+Rules:
+
+1. Understand natural reminder requests in Spanish, English, and French.
+2. Understand relative and absolute time expressions.
+3. Examples include minutes, hours, tomorrow, this afternoon,
+   weekdays, specific dates, and specific times.
+4. If the user clearly wants to be reminded and provides enough
+   temporal information, use "create_reminder".
+5. Convert the requested time to an ISO 8601 datetime using
+   Europe/Madrid.
+6. The resolved datetime must be in the future.
+7. If temporal information is missing or genuinely ambiguous,
+   keep intent as "create_reminder", set remind_at to null,
+   set needs_clarification to true, and ask one concrete question.
+8. Never silently invent a missing date or time.
+9. If the message does not request or imply a reminder,
+   use "not_a_reminder".
+10. The message field must contain only what the user wants
+    to remember, without the time expression.
+11. Do not execute anything and do not claim that a reminder
+    has been saved.
+"""
+
+    gemini_attributes = {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "task": "reminder_intent",
+    }
+
+    ai_requests.add(1, gemini_attributes)
+    gemini_started = time.perf_counter()
+
+    try:
+        response = gemini_client.models.generate_content(
+            model="gemini-3.8-flash",
+            contents=extraction_prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json"
+            ),
+        )
+
+        ai_duration_ms.record(
+            (time.perf_counter() - gemini_started) * 1000,
+            {**gemini_attributes, "status": "success"},
+
+        )
+
+        parsed_response = _parse_reminder_json(response.text)
+
+        if parsed_response is None:
+            raise ValueError(
+                "Gemini returned invalid reminder JSON"
+            )
+
+        return parsed_response
+
+    except Exception as gemini_error:
+        ai_duration_ms.record(
+            (time.perf_counter() - gemini_started) * 1000,
+            {**gemini_attributes, "status": "error"},
+        )
+
+        ai_errors.add(1, gemini_attributes)
+
+        print(
+            "ERROR EXTRACTING REMINDER WITH GEMINI:",
+            repr(str(gemini_error)),
+        )
+
+        ai_fallbacks.add(
+            1,
+            {
+                "from_provider": "gemini",
+                "to_provider": "grok",
+                "task": "reminder_intent",
+            },
+        )
+
+        try:
+            grok_response = ask_grok(extraction_prompt)
+            parsed_response = _parse_reminder_json(grok_response)
+
+            if parsed_response is None:
+                raise ValueError(
+                    "Grok returned invalid reminder JSON"
+                )
+
+            return parsed_response
+
+        except Exception as grok_error:
+            print(
+                "ERROR EXTRACTING REMINDER WITH GROK:",
+                repr(str(grok_error)),
+            )
+
+            return {
+                "intent": "error",
+                "message": None,
+                "remind_at": None,
+                "needs_clarification": False,
+                "clarification_question": None,
+            }
+def resolve_reminder_clarification(
+    original_message,
+    reminder_message,
+    clarification_question,
+    user_answer,
+):
+    combined_message = f"""
+The user is answering a clarification question for a pending reminder.
+
+Original reminder request:
+{original_message}
+
+Reminder action already extracted:
+{reminder_message}
+
+Clarification question:
+{clarification_question}
+
+User clarification answer:
+{user_answer}
+
+Resolve the complete reminder using all this context.
+Preserve the reminder action unless the clarification explicitly changes it.
+Treat this as a reminder request, not as an informational question.
+If the answer is still insufficient or ambiguous, request another clarification.
+"""
+
+    return extract_reminder_intent(combined_message)
 
 def ask_llm(prompt, tone="profesional", agent_name="BRLOX AI"):
     tone_key = str(tone or "profesional").strip().lower()
