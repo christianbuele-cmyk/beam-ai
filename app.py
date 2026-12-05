@@ -197,6 +197,28 @@ async def add_session_cookie(request: Request, call_next):
             max_age=60 * 60 * 24 * 365,
         )
 
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = (
+        "camera=(), microphone=(), geolocation=()"
+    )
+
+    forwarded_proto = request.headers.get(
+        "x-forwarded-proto",
+        ""
+    ).split(",")[0].strip()
+
+    is_https_request = (
+        request.url.scheme == "https"
+        or forwarded_proto == "https"
+    )
+
+    if is_https_request:
+        response.headers["Strict-Transport-Security"] = (
+            "max-age=31536000; includeSubDomains"
+        )
+
     return response
 
 def session_key(request: Request) -> str:
