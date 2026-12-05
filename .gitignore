@@ -1,14 +1,47 @@
+# Entornos virtuales y cache de Python
 venv/
+.venv/
 __pycache__/
-*.pyc
+*.py[cod]
 
-memory/sessions/
-data/profil*s/
-
-*.zip
-
+# Variables de entorno y secretos locales
 .env
-.env.local
+.env.*
+!.env.example
 
+# Bases de datos locales
+*.db
+*.sqlite
+*.sqlite3
+
+# Backups, parches y copias temporales
+*.bak
+*.bak-*
+*.bak_*
+*.patch
+*_before_*
+*-before-*
+*antes-*
+*.reparado.*
+backup*/
+backup-*/
 backup**/
-data/beam.db
+
+# Copias completas de datos usadas en pruebas
+data-before-delete-test/
+memory/sessions-before-delete-test/
+
+# Datos generados por usuarios
+data/accounts/
+data/password_resets/
+data/shortcuts/
+data/support_requests/
+data/profiles/
+memory/sessions/
+
+# Archivos locales heredados con datos de usuarios
+data/users.json
+data/users_db.json
+
+# Archivos comprimidos
+*.zip
