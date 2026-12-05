@@ -680,25 +680,35 @@ def save_buttons(key: str, buttons):
         connection.commit()
 
 
-@app.get("/chat")
-
-def chat(
-
-    request: Request,
-
-    message: str,
-
-    language: str = "Auto",
-
-    tone: str = "Profesional",
-
-    agent_name: str = "BRLOX AI",
-
-    conversation_id: str = ""
-
-):
-
+@app.post("/chat")
+async def chat(request: Request):
     auth_user = require_authenticated_user(request)
+
+    try:
+        data = await request.json()
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise HTTPException(
+            status_code=400,
+            detail="Los datos del chat no son válidos."
+        )
+
+    if not isinstance(data, dict):
+        raise HTTPException(
+            status_code=400,
+            detail="Los datos del chat no son válidos."
+        )
+
+    message = str(data.get("message", ""))
+    language = str(data.get("language", "Auto"))
+    tone = str(data.get("tone", "Profesional"))
+    agent_name = str(data.get("agent_name", "BRLOX AI"))
+    conversation_id = str(data.get("conversation_id", ""))
+
+    if not message.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="El mensaje no puede estar vacío."
+        )
 
     account_email = normalize_email(
         str(auth_user["account_email"])
@@ -723,10 +733,6 @@ def chat(
 
     if not isinstance(profile, dict):
         profile = {}
-
-    print("SESSION:", key)
-    print("TONO SELECCIONADO:", tone)
-    print("NOMBRE AGENTE:", clean_agent_name)
 
     response = router.process(
         message,
@@ -1219,7 +1225,6 @@ async def forgot_password(request: Request):
         "localhost"
     }:
         response_data["development_reset_url"] = reset_url
-        print(f"[BRLOX AI] Enlace local de recuperación: {reset_url}")
 
     return response_data
 

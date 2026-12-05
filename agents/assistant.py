@@ -253,14 +253,6 @@ Usuario:
             memory["history"] = history
             memory["conversations"] = conversations
 
-            print("NOMBRE DEL AGENTE EN ASSISTANT:", agent_name)
-            print("GUARDANDO MEMORIA")
-            print(memory)
-
             save_memory(memory, session_key)
-
-            print("MEMORIA GUARDADA")
-        else:
-            print("MEMORIA DESACTIVADA - historial no guardado")
 
         return response

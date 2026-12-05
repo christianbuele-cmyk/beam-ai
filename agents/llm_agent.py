@@ -207,7 +207,7 @@ Rules:
 
         print(
             "ERROR EXTRACTING REMINDER WITH GEMINI:",
-            repr(str(gemini_error)),
+            type(gemini_error).__name__,
         )
 
         ai_fallbacks.add(
@@ -233,7 +233,7 @@ Rules:
         except Exception as grok_error:
             print(
                 "ERROR EXTRACTING REMINDER WITH GROK:",
-                repr(str(grok_error)),
+                type(grok_error).__name__,
             )
 
             return {
@@ -400,7 +400,7 @@ Pregunta:
 
         ai_errors.add(1, gemini_attributes)
 
-        print("ERROR REAL DE GEMINI:", repr(error_text))
+        print("ERROR REAL DE GEMINI:", type(e).__name__)
         print("GEMINI NO DISPONIBLE - INTENTANDO GROK")
 
         ai_fallbacks.add(
@@ -419,7 +419,7 @@ Pregunta:
             return grok_response
 
         except Exception as grok_error:
-            print("ERROR REAL DE GROK:", repr(str(grok_error)))
+            print("ERROR REAL DE GROK:", type(grok_error).__name__)
 
             return (
                 "BRLOX AI no puede procesar tu consulta en este momento.\n\n"

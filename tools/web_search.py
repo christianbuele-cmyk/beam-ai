@@ -406,7 +406,7 @@ URL: {link}
             except Exception as error:
                 print(
                     f"RSS ERROR [{source_name}] "
-                    f"{category_key}: {error}"
+                    f"{category_key}: {type(error).__name__}"
                 )
 
         category_results.sort(
