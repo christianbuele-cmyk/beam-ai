@@ -85,9 +85,58 @@ class ShortcutUpdate(BaseModel):
     emoji: str = ""
     instruction: str
 
+CSRF_PROTECTED_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def is_same_origin_request(request: Request) -> bool:
+    origin = request.headers.get("origin", "").strip()
+    referer = request.headers.get("referer", "").strip()
+
+    source = origin or referer
+
+    if not source:
+        return False
+
+    forwarded_proto = request.headers.get(
+        "x-forwarded-proto",
+        ""
+    ).split(",")[0].strip()
+
+    request_scheme = forwarded_proto or request.url.scheme
+    request_host = request.headers.get("host", "").strip()
+
+    expected_origin = f"{request_scheme}://{request_host}"
+
+    source_origin = source.rstrip("/")
+
+    if "/" in source_origin.split("://", 1)[-1]:
+        parts = source_origin.split("/")
+        source_origin = "/".join(parts[:3])
+
+    if source_origin == expected_origin:
+        return True
+
+    local_origins = {
+        "http://localhost",
+        "http://127.0.0.1",
+        "https://localhost",
+        "https://127.0.0.1",
+    }
+
+    return source_origin in local_origins
 
 @app.middleware("http")
 async def add_session_cookie(request: Request, call_next):
+
+    if (
+        request.method.upper() in CSRF_PROTECTED_METHODS
+        and not is_same_origin_request(request)
+    ):
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Invalid request origin"},
+        )
+
     cookie_value = request.cookies.get(SESSION_COOKIE, "")
 
     session_id = ""
