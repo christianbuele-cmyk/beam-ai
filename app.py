@@ -38,7 +38,6 @@ DATA_DIR = BASE_DIR / "data"
 DATABASE_PATH = DATA_DIR / "beam.db"
 PROFILE_DIR = DATA_DIR / "profiles"
 SHORTCUT_DIR = DATA_DIR / "shortcuts"
-ACCOUNT_DIR = DATA_DIR / "accounts"
 AUTH_SESSION_DIR = DATA_DIR / "auth_sessions"
 PASSWORD_RESET_DIR = DATA_DIR / "password_resets"
 SUPPORT_REQUEST_DIR = DATA_DIR / "support_requests"
@@ -591,11 +590,6 @@ def save_profile_to_db(
 
         connection.commit()
 
-def account_key(email: str) -> str:
-    normalized_email = normalize_email(email)
-    return hashlib.sha256(normalized_email.encode("utf-8")).hexdigest()
-
-
 def hash_password(password: str, salt: bytes) -> str:
     password_hash = hashlib.pbkdf2_hmac(
         "sha256",
@@ -1064,24 +1058,8 @@ async def save_user(request: Request):
                     detail="La contraseña debe tener al menos 8 caracteres."
                 )
 
-            email_key = account_key(email)
-            account_path = session_file(ACCOUNT_DIR, email_key)
-            existing_account = read_json(account_path, None)
-
-            if isinstance(existing_account, dict) and existing_account:
-                raise HTTPException(
-                    status_code=409,
-                    detail="Ya existe una cuenta con este correo electrónico."
-                )
 
             credentials = create_password_credentials(password)
-
-            account = {
-                "email": email,
-                "session_id": session_id,
-                "salt": credentials["salt"],
-                "password_hash": credentials["password_hash"]
-            }
 
             create_account_in_db(
                 email=email,
@@ -1091,8 +1069,6 @@ async def save_user(request: Request):
             )
 
             account_created = True
-
-            write_json(account_path, account)
 
     user["name"] = name
     user["email"] = email
@@ -1277,11 +1253,9 @@ async def forgot_password(request: Request):
         window_seconds=60 * 60
     )
 
-    email_key = account_key(email)
-    account_path = session_file(ACCOUNT_DIR, email_key)
-    account = read_json(account_path, None)
+    account = get_account_from_db(email)
 
-    if not isinstance(account, dict) or not account:
+    if account is None:
         return generic_response
 
     token = create_password_reset_token(email)
@@ -1530,23 +1504,13 @@ def logout(request: Request):
     return response
 @app.get("/export-data")
 def export_user_data(request: Request):
-    require_authenticated_user(request)
+    authenticated_user = require_authenticated_user(request)
+    session_id = authenticated_user["session_id"]
     key = session_key(request)
 
-    profile = read_json(
-        session_file(PROFILE_DIR, key),
-        {}
-    )
-
-    shortcuts = read_json(
-        session_file(SHORTCUT_DIR, key),
-        []
-    )
-
-    memory = read_json(
-        session_file(MEMORY_DIR, key),
-        {}
-    )
+    profile = get_profile_from_db(session_id)
+    shortcuts = load_buttons(key)
+    memory = load_memory(key)
 
     if not isinstance(profile, dict):
         profile = {}
@@ -1556,7 +1520,6 @@ def export_user_data(request: Request):
 
     if not isinstance(memory, dict):
         memory = {}
-
     export_data = {
         "profile": profile,
         "shortcuts": shortcuts,
@@ -1580,16 +1543,88 @@ def export_user_data(request: Request):
 
 @app.delete("/user")
 def delete_user(request: Request):
-    require_authenticated_user(request)
+    authenticated_user = require_authenticated_user(request)
+    email = normalize_email(authenticated_user["account_email"])
+    session_id = authenticated_user["session_id"]
     key = session_key(request)
 
-    user_files = [
+    placeholder = "%s" if os.getenv("DATABASE_URL") else "?"
+
+    with get_db_connection() as connection:
+        try:
+            connection.execute(
+                f"""
+                DELETE FROM pending_reminder_clarifications
+                WHERE session_key = {placeholder}
+                """,
+                (key,)
+            )
+
+            connection.execute(
+                f"""
+                DELETE FROM reminders
+                WHERE session_key = {placeholder}
+                """,
+                (key,)
+            )
+
+            connection.execute(
+                f"""
+                DELETE FROM memories
+                WHERE session_key = {placeholder}
+                """,
+                (key,)
+            )
+
+            connection.execute(
+                f"""
+                DELETE FROM shortcuts
+                WHERE session_key = {placeholder}
+                """,
+                (key,)
+            )
+
+            connection.execute(
+                f"""
+                DELETE FROM profiles
+                WHERE session_id = {placeholder}
+                """,
+                (session_id,)
+            )
+
+            connection.execute(
+                f"""
+                DELETE FROM auth_sessions
+                WHERE account_email = {placeholder}
+                """,
+                (email,)
+            )
+
+            connection.execute(
+                f"""
+                DELETE FROM accounts
+                WHERE email = {placeholder}
+                AND session_id = {placeholder}
+                """,
+                (
+                    email,
+                    session_id
+                )
+            )
+
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+
+    legacy_files = [
         session_file(PROFILE_DIR, key),
         session_file(SHORTCUT_DIR, key),
         session_file(MEMORY_DIR, key),
+        session_file(SUPPORT_REQUEST_DIR, key),
     ]
 
-    for path in user_files:
+    for path in legacy_files:
         try:
             path.unlink()
         except FileNotFoundError:
