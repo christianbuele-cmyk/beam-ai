@@ -18,6 +18,7 @@ __pycache__/
 *.bak
 *.bak-*
 *.bak_*
+*_backup*
 *.patch
 *_before_*
 *-before-*
