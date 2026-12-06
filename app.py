@@ -46,7 +46,13 @@ MEMORY_DIR = BASE_DIR / "memory" / "sessions"
 SESSION_COOKIE = "beam_session"
 SESSION_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 
-app = FastAPI()
+IS_PRODUCTION = os.getenv("RENDER") == "true"
+
+app = FastAPI(
+    docs_url=None if IS_PRODUCTION else "/docs",
+    redoc_url=None if IS_PRODUCTION else "/redoc",
+    openapi_url=None if IS_PRODUCTION else "/openapi.json",
+)
 BASE_DIR = Path(__file__).resolve().parent
 
 app.mount(
