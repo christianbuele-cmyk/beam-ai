@@ -19,6 +19,9 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from dotenv import load_dotenv
+
+load_dotenv()
 
 from agents.router import Router
 from memory.memory_store import load_memory, save_memory, delete_memory
