@@ -1,0 +1,227 @@
+import csv
+import json
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from uuid import uuid4
+
+from docx import Document
+from openpyxl import Workbook
+from reportlab.pdfgen import canvas
+
+import matplotlib
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+
+
+def generate_word(title: str, content: str, output_dir: str) -> str:
+    """
+    Genera un documento Word y devuelve su ruta.
+    """
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    file_name = f"{uuid4().hex}.docx"
+    file_path = output_path / file_name
+
+    document = Document()
+    document.add_heading(title, level=1)
+
+    for paragraph in content.split("\n"):
+        if paragraph.strip():
+            document.add_paragraph(paragraph.strip())
+
+    document.save(file_path)
+
+    return str(file_path)
+
+
+def generate_excel(
+    title: str,
+    headers: list,
+    rows: list,
+    output_dir: str
+) -> str:
+    """
+    Genera un archivo Excel y devuelve su ruta.
+    """
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    file_name = f"{uuid4().hex}.xlsx"
+    file_path = output_path / file_name
+
+    workbook = Workbook()
+    worksheet = workbook.active
+    worksheet.title = "Datos"
+
+    worksheet.append([title])
+    worksheet.append([])
+
+    if headers:
+        worksheet.append(headers)
+
+    for row in rows:
+        worksheet.append(row)
+
+    workbook.save(file_path)
+
+    return str(file_path)
+
+
+def generate_pdf(title: str, content: str, output_dir: str) -> str:
+    """
+    Genera un documento PDF y devuelve su ruta.
+    """
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    file_name = f"{uuid4().hex}.pdf"
+    file_path = output_path / file_name
+
+    pdf = canvas.Canvas(str(file_path))
+    pdf.setTitle(title)
+
+    page_width, page_height = pdf._pagesize
+    margin = 50
+    y_position = page_height - margin
+
+    pdf.setFont("Helvetica-Bold", 16)
+    pdf.drawString(margin, y_position, title[:80])
+
+    y_position -= 40
+    pdf.setFont("Helvetica", 11)
+
+    for paragraph in content.split("\n"):
+        if y_position < margin:
+            pdf.showPage()
+            pdf.setFont("Helvetica", 11)
+            y_position = page_height - margin
+
+        pdf.drawString(margin, y_position, paragraph[:100])
+        y_position -= 18
+
+    pdf.save()
+
+    return str(file_path)
+
+
+def generate_chart(
+    title: str,
+    labels: list,
+    values: list,
+    output_dir: str
+) -> str:
+    """
+    Genera un gráfico de barras y devuelve su ruta.
+    """
+    if not labels or not values:
+        raise ValueError("Los datos del gráfico no pueden estar vacíos.")
+
+    if len(labels) != len(values):
+        raise ValueError("Las etiquetas y los valores deben coincidir.")
+
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    file_name = f"{uuid4().hex}.png"
+    file_path = output_path / file_name
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+
+    try:
+        ax.bar(labels, values)
+        ax.set_title(title)
+        ax.set_ylabel("Valores")
+
+        fig.tight_layout()
+        fig.savefig(file_path, dpi=150)
+    finally:
+        plt.close(fig)
+
+    return str(file_path)
+
+
+def generate_csv(
+    headers: list,
+    rows: list,
+    output_dir: str
+) -> str:
+    """
+    Genera un archivo CSV y devuelve su ruta.
+    """
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    file_name = f"{uuid4().hex}.csv"
+    file_path = output_path / file_name
+
+    with open(file_path, "w", newline="", encoding="utf-8-sig") as file:
+        writer = csv.writer(file)
+
+        if headers:
+            writer.writerow(headers)
+
+        writer.writerows(rows)
+
+    return str(file_path)
+
+
+def generate_json(
+    data: dict | list,
+    output_dir: str
+) -> str:
+    """
+    Genera un archivo JSON y devuelve su ruta.
+    """
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    file_name = f"{uuid4().hex}.json"
+    file_path = output_path / file_name
+
+    with open(file_path, "w", encoding="utf-8") as file:
+        json.dump(
+            data,
+            file,
+            ensure_ascii=False,
+            indent=4
+        )
+
+    return str(file_path)
+
+
+def generate_xml(
+    data: dict,
+    output_dir: str
+) -> str:
+    """
+    Genera un archivo XML y devuelve su ruta.
+    """
+    if not isinstance(data, dict):
+        raise ValueError("Los datos XML deben ser un diccionario.")
+
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    file_name = f"{uuid4().hex}.xml"
+    file_path = output_path / file_name
+
+    root = ET.Element("documento")
+
+    for key, value in data.items():
+        item = ET.SubElement(root, "campo")
+        item.set("nombre", str(key))
+        item.text = str(value)
+
+    tree = ET.ElementTree(root)
+
+    ET.indent(tree, space="    ")
+
+    tree.write(
+        file_path,
+        encoding="utf-8",
+        xml_declaration=True
+    )
+
+    return str(file_path)

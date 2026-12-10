@@ -46,3 +46,4 @@ data/users_db.json
 
 # Archivos comprimidos
 *.zip
+data/generated_files/
