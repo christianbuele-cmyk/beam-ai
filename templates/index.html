@@ -11693,9 +11693,10 @@ const response = await fetch("/chat", {
     headers: {
         "Content-Type": "application/json"
     },
-    body: JSON.stringify({
-        message: languageInstruction + finalMessage,
-        language: selectedAgentLanguage,
+body: JSON.stringify({
+    message: languageInstruction + finalMessage,
+    user_message: msg,
+    language: selectedAgentLanguage,
         tone: selectedTone,
         agent_name: selectedAgentName,
         conversation_id: activeConversationId
@@ -11705,6 +11706,21 @@ const response = await fetch("/chat", {
 if (!response.ok) throw new Error("Chat request failed");
 const data = await response.json();
                 botMessage.content.textContent = data.assistant;
+
+if (data.file && data.file.download_url) {
+    const downloadLink = document.createElement("a");
+
+    downloadLink.href = data.file.download_url;
+    downloadLink.textContent = "📄 Descargar " + (data.file.name || "archivo");
+    downloadLink.setAttribute("download", data.file.name || "archivo");
+
+    downloadLink.style.display = "block";
+    downloadLink.style.marginTop = "10px";
+    downloadLink.style.color = "#3b82f6";
+    downloadLink.style.textDecoration = "underline";
+
+    botMessage.content.appendChild(downloadLink);
+}
 botMessage.timestamp.textContent = new Date().toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit"

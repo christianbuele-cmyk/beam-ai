@@ -1,8 +1,10 @@
 import re
+
 from agents.assistant import AssistantAgent
 from agents.calculator import CalculatorAgent
 from agents.web_agent import WebAgent
 from agents.reminder import ReminderAgent
+from agents.document_agent import DocumentAgent
 
 class Router:
 
@@ -11,6 +13,7 @@ class Router:
         self.calculator = CalculatorAgent()
         self.web_agent = WebAgent()
         self.reminder = ReminderAgent()
+        self.document_agent = DocumentAgent()
 
     def process(
         self,
@@ -20,9 +23,45 @@ class Router:
         agent_name="BRLOX AI",
         profile=None,
         conversation_id="",
-        language="Auto"
+        language="Auto",
+        account_email="",
+        user_message=None
     ):
         message_lower = message.lower()
+
+        document_action = any(
+            term in message_lower
+            for term in [
+                "crea",
+                "crear",
+                "genera",
+                "generar",
+                "hazme",
+                "créame",
+                "creame",
+                "create",
+                "generate",
+                "crée",
+                "cree",
+                "génère",
+                "genere",
+            ]
+        )
+
+        word_requested = any(
+            term in message_lower
+            for term in [
+                "word",
+                ".docx",
+                "documento de word",
+            ]
+        )
+
+        if document_action and word_requested and account_email:
+            return self.document_agent.process(
+                message,
+                account_email
+            )
 
         # Seguridad: CalculatorAgent desactivado temporalmente.
         # if "calcula" in message_lower:

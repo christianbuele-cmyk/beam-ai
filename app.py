@@ -26,6 +26,7 @@ load_dotenv()
 from agents.router import Router
 from memory.memory_store import load_memory, save_memory, delete_memory
 from memory.reminder_store import get_due_reminders, mark_reminder_sent
+from memory.generated_file_store import get_generated_file
 from database import get_db_connection
 from auth.session_store import (
     create_auth_session,
@@ -39,6 +40,7 @@ from auth.session_store import (
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 DATABASE_PATH = DATA_DIR / "beam.db"
+GENERATED_FILES_DIR = DATA_DIR / "generated_files"
 PROFILE_DIR = DATA_DIR / "profiles"
 SHORTCUT_DIR = DATA_DIR / "shortcuts"
 AUTH_SESSION_DIR = DATA_DIR / "auth_sessions"
@@ -365,6 +367,19 @@ def initialize_database():
                 rate_key TEXT PRIMARY KEY,
                 request_count INTEGER NOT NULL,
                 window_start INTEGER NOT NULL
+            )
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS generated_files (
+                id TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL
             )
             """
         )
@@ -773,6 +788,7 @@ async def chat(request: Request):
         )
 
     message = str(data.get("message", ""))
+    user_message = str(data.get("user_message", message))
     language = str(data.get("language", "Auto"))
     tone = str(data.get("tone", "Profesional"))
     agent_name = str(data.get("agent_name", "BRLOX AI"))
@@ -815,13 +831,68 @@ async def chat(request: Request):
         clean_agent_name,
         profile,
         conversation_id,
-        language
+        language,
+        account_email=account_email
     )
+
+    if isinstance(response, dict):
+        return {
+            "user": message,
+            "assistant": response.get("assistant", ""),
+            "file": response.get("file")
+        }
 
     return {
         "user": message,
         "assistant": response
     }
+
+@app.get("/files/download/{file_id}")
+def download_generated_file(file_id: str, request: Request):
+    auth_user = require_authenticated_user(request)
+
+    account_email = normalize_email(
+        str(auth_user["account_email"])
+    )
+
+    if not re.fullmatch(r"[a-f0-9]{32}", file_id):
+        raise HTTPException(
+            status_code=404,
+            detail="Archivo no encontrado."
+        )
+
+    file_record = get_generated_file(
+        file_id,
+        account_email
+    )
+
+    if not file_record:
+        raise HTTPException(
+            status_code=404,
+            detail="Archivo no encontrado."
+        )
+
+    allowed_dir = GENERATED_FILES_DIR.resolve()
+    file_path = Path(file_record["file_path"]).resolve()
+
+    if not file_path.is_relative_to(allowed_dir):
+        raise HTTPException(
+            status_code=404,
+            detail="Archivo no encontrado."
+        )
+
+    if not file_path.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Archivo no encontrado."
+        )
+
+    return FileResponse(
+        path=str(file_path),
+        filename=Path(file_record["file_name"]).name,
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "no-store"}
+    )
 
 @app.get("/reminders/due")
 def get_session_due_reminders(request: Request):
