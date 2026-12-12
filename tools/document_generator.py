@@ -26,6 +26,32 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
     file_path = output_path / file_name
 
     document = Document()
+
+    from docx.shared import Pt, RGBColor
+
+    # Estilo del título principal
+    title_style = document.styles["Heading 1"]
+    title_style.font.name = "Aptos Display"
+    title_style.font.size = Pt(20)
+    title_style.font.bold = True
+    title_style.font.color.rgb = RGBColor(47, 111, 196)
+
+    # Estilo de los apartados principales
+    heading_style = document.styles["Heading 2"]
+    heading_style.font.name = "Aptos Display"
+    heading_style.font.size = Pt(14)
+    heading_style.font.bold = True
+    heading_style.font.color.rgb = RGBColor(47, 111, 196)
+    heading_style.paragraph_format.space_before = Pt(14)
+    heading_style.paragraph_format.space_after = Pt(6)
+    heading_style.paragraph_format.keep_with_next = True
+    # Estilo del texto normal
+    normal_style = document.styles["Normal"]
+    normal_style.font.name = "Aptos"
+    normal_style.font.size = Pt(11)
+    normal_style.paragraph_format.space_after = Pt(8)
+    normal_style.paragraph_format.line_spacing = 1.15
+    normal_style.paragraph_format.widow_control = True
     document.add_heading(title, level=1)
 
     lines = [
