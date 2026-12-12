@@ -273,7 +273,12 @@ If the answer is still insufficient or ambiguous, request another clarification.
 
     return extract_reminder_intent(combined_message)
 
-def ask_llm(prompt, tone="profesional", agent_name="BRLOX AI"):
+def ask_llm(
+    prompt,
+    tone="profesional",
+    agent_name="BRLOX AI",
+    document_mode=False
+):
     tone_key = str(tone or "profesional").strip().lower()
 
     tone_instructions = {
@@ -304,6 +309,18 @@ def ask_llm(prompt, tone="profesional", agent_name="BRLOX AI"):
 
     fecha_actual = now.strftime("%d/%m/%Y")
     hora_actual = now.strftime("%H:%M")
+
+    if document_mode:
+        length_instruction = (
+            "Estás redactando el contenido de un documento. "
+            "Desarrolla el tema con profundidad y claridad. "
+            "Adapta la extensión, estructura y nivel de detalle "
+            "a lo solicitado por el usuario. "
+            "No apliques el límite habitual de 150 palabras. "
+            "Evita repeticiones y contenido de relleno."
+        )
+    else:
+        length_instruction = "Máximo 150 palabras."
 
     system_prompt = f"""
 Tu nombre actual como agente personal es {agent_name}.
@@ -362,7 +379,7 @@ No mezcles idiomas en una misma respuesta salvo que el usuario solicite expresam
 
 Si te preguntan por la fecha o la hora actual utiliza la información anterior.
 
-Máximo 150 palabras.
+{length_instruction}
 
 Pregunta:
 {prompt}

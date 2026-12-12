@@ -29,15 +29,21 @@ class Router:
     ):
         message_lower = message.lower()
 
+        document_message = (
+            user_message if user_message is not None else message
+        )
+        document_message_lower = document_message.lower()
+
         document_action = re.search(
             r"^\s*(?:brlox[\s,!:]*)?"
             r"(?:crea|genera|hazme|créame|creame|"
             r"create|generate|crée|cree|génère|genere)"
             r"\b",
-            message_lower
+            document_message_lower
         ) is not None
+
         word_requested = any(
-            term in message_lower
+            term in document_message_lower
             for term in [
                 "word",
                 ".docx",

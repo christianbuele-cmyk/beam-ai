@@ -60,7 +60,11 @@ Instrucciones:
 - Devuelve únicamente el contenido del documento.
 """
 
-        content = ask_llm(prompt, tone="profesional")
+        content = ask_llm(
+            prompt,
+            tone="profesional",
+            document_mode=True
+        )
 
         if (
             not isinstance(content, str)
