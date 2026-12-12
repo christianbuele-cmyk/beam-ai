@@ -27,10 +27,30 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
     document = Document()
     document.add_heading(title, level=1)
 
-    for paragraph in content.split("\n"):
-        if paragraph.strip():
-            document.add_paragraph(paragraph.strip())
+    lines = [
+        line.strip()
+        for line in content.splitlines()
+        if line.strip()
+    ]
 
+    for index, text in enumerate(lines):
+        if index == 0:
+            document.add_heading(text, level=2)
+            continue
+
+        next_text = lines[index + 1] if index + 1 < len(lines) else ""
+
+        is_heading = (
+            len(text) <= 70
+            and not text.endswith((".", "!", "?"))
+            and bool(next_text)
+            and len(next_text) > len(text)
+        )
+
+        if is_heading:
+            document.add_heading(text.rstrip(":"), level=2)
+        else:
+            document.add_paragraph(text)
     document.save(file_path)
 
     return str(file_path)

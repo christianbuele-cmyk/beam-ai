@@ -11,6 +11,7 @@ from tools.document_generator import (
 )
 
 from memory.generated_file_store import save_generated_file
+from agents.llm_agent import ask_llm
 
 
 class DocumentAgent:
@@ -42,7 +43,51 @@ class DocumentAgent:
             }
 
         title = "Documento BRLOX AI"
-        content = message.strip()
+
+        prompt = f"""
+Redacta el contenido de un documento Word profesional.
+
+Solicitud del usuario:
+{message.strip()}
+
+Instrucciones:
+- Escribe en el mismo idioma que utiliza el usuario.
+- Desarrolla el tema solicitado con información útil.
+- Incluye una introducción, varios apartados y una conclusión.
+- Utiliza títulos claros y párrafos bien redactados.
+- No copies literalmente la solicitud.
+- No incluyas instrucciones internas ni explicaciones sobre el proceso.
+- Devuelve únicamente el contenido del documento.
+"""
+
+        content = ask_llm(prompt, tone="profesional")
+
+        if (
+            not isinstance(content, str)
+            or not content.strip()
+            or "BRLOX AI no puede procesar tu consulta" in content
+        ):
+            return {
+                "assistant": (
+                    "No he podido generar el documento porque "
+                    "el servicio de IA no está disponible. "
+                    "Inténtalo de nuevo más tarde."
+                ),
+                "file": None
+            }
+
+        lines = [
+            line.strip()
+            for line in content.splitlines()
+            if line.strip()
+        ]
+
+        if len(lines) >= 2:
+            candidate_title = lines[0].lstrip("# ").strip()
+
+            if 5 <= len(candidate_title) <= 120:
+                title = candidate_title
+                content = "\n".join(lines[1:])
 
         file_path = generate_word(
             title,

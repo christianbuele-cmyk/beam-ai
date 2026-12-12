@@ -832,7 +832,8 @@ async def chat(request: Request):
         profile,
         conversation_id,
         language,
-        account_email=account_email
+        account_email=account_email,
+        user_message=user_message
     )
 
     if isinstance(response, dict):

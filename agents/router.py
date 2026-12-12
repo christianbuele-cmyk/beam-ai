@@ -59,7 +59,7 @@ class Router:
 
         if document_action and word_requested and account_email:
             return self.document_agent.process(
-                message,
+                user_message if user_message is not None else message,
                 account_email
             )
 
