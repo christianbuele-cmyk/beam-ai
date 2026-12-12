@@ -81,3 +81,37 @@ def test_normal_question_uses_assistant():
     router.document_agent.process.assert_not_called()
 
     assert result == "La IA tiene muchas ventajas."
+
+
+def test_word_mention_does_not_generate_document():
+    # Crear Router sin inicializar agentes reales.
+    router = Router.__new__(Router)
+
+    # Simular los agentes.
+    router.document_agent = Mock()
+    router.assistant = Mock()
+    router.reminder = Mock()
+    router.web_agent = Mock()
+    router.calculator = Mock()
+
+    router.assistant.process.return_value = (
+        "Microsoft Word es un procesador de textos."
+    )
+    router.reminder.has_pending_clarification.return_value = False
+
+    user_message = "¿Qué ventajas tiene Microsoft Word?"
+
+    result = router.process(
+        message=user_message,
+        session_key="test_session",
+        account_email="test@example.com",
+        user_message=user_message
+    )
+
+    # La pregunta debe llegar al asistente conversacional.
+    router.assistant.process.assert_called_once()
+
+    # No debe generarse ningún documento.
+    router.document_agent.process.assert_not_called()
+
+    assert result == "Microsoft Word es un procesador de textos."
