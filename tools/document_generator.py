@@ -1,5 +1,6 @@
 import csv
 import json
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from uuid import uuid4
@@ -34,18 +35,21 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
     ]
 
     for index, text in enumerate(lines):
-        next_text = lines[index + 1] if index + 1 < len(lines) else ""
-        is_heading = (
-            len(text) <= 70
-            and not text.endswith((".", "!", "?"))
-            and bool(next_text)
-            and len(next_text) > len(text)
-        )
+        markdown_heading = re.match(r"^(#{1,3})\s+(.+)$", text)
 
-        if is_heading:
-            document.add_heading(text.rstrip(":"), level=2)
-        else:
-            document.add_paragraph(text)
+        if markdown_heading:
+            heading_text = markdown_heading.group(2).strip()
+            heading_level = min(len(markdown_heading.group(1)), 3)
+            document.add_heading(heading_text, level=heading_level)
+            continue
+
+        numbered_heading = re.match(r"^\d+[.)]\s+(.+)$", text)
+
+        if numbered_heading and len(text) <= 120:
+            document.add_heading(text, level=2)
+            continue
+
+        document.add_paragraph(text)
     document.save(file_path)
 
     return str(file_path)
