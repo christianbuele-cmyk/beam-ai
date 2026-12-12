@@ -115,3 +115,31 @@ def test_word_mention_does_not_generate_document():
     router.document_agent.process.assert_not_called()
 
     assert result == "Microsoft Word es un procesador de textos."
+
+
+def test_word_request_without_authentication():
+    # Crear Router sin inicializar agentes reales.
+    router = Router.__new__(Router)
+
+    router.document_agent = Mock()
+    router.assistant = Mock()
+    router.reminder = Mock()
+    router.web_agent = Mock()
+    router.calculator = Mock()
+
+    router.assistant.process.return_value = "Debes iniciar sesión."
+    router.reminder.has_pending_clarification.return_value = False
+
+    user_message = "BRLOX, crea un documento Word sobre inteligencia artificial"
+
+    result = router.process(
+        message=user_message,
+        session_key="test_session",
+        account_email="",
+        user_message=user_message
+    )
+
+    # No debe generar documentos sin una cuenta autenticada.
+    router.document_agent.process.assert_not_called()
+
+    assert result == "Debes iniciar sesión."
