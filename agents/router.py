@@ -29,25 +29,13 @@ class Router:
     ):
         message_lower = message.lower()
 
-        document_action = any(
-            term in message_lower
-            for term in [
-                "crea",
-                "crear",
-                "genera",
-                "generar",
-                "hazme",
-                "créame",
-                "creame",
-                "create",
-                "generate",
-                "crée",
-                "cree",
-                "génère",
-                "genere",
-            ]
-        )
-
+        document_action = re.search(
+            r"^\s*(?:brlox[\s,!:]*)?"
+            r"(?:crea|genera|hazme|créame|creame|"
+            r"create|generate|crée|cree|génère|genere)"
+            r"\b",
+            message_lower
+        ) is not None
         word_requested = any(
             term in message_lower
             for term in [
