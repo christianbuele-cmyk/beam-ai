@@ -143,3 +143,67 @@ def test_word_request_without_authentication():
     router.document_agent.process.assert_not_called()
 
     assert result == "Debes iniciar sesión."
+
+
+def test_english_word_request():
+    router = Router.__new__(Router)
+
+    router.document_agent = Mock()
+    router.assistant = Mock()
+    router.reminder = Mock()
+    router.web_agent = Mock()
+    router.calculator = Mock()
+
+    user_message = "Create a Word document about artificial intelligence"
+
+    router.document_agent.process.return_value = {
+        "assistant": "Document created",
+        "file": {"name": "document.docx"}
+    }
+
+    result = router.process(
+        message=user_message,
+        session_key="test_session",
+        account_email="test@example.com",
+        user_message=user_message
+    )
+
+    router.document_agent.process.assert_called_once_with(
+        user_message,
+        "test@example.com"
+    )
+    router.assistant.process.assert_not_called()
+
+    assert result["file"]["name"] == "document.docx"
+
+
+def test_french_word_request():
+    router = Router.__new__(Router)
+
+    router.document_agent = Mock()
+    router.assistant = Mock()
+    router.reminder = Mock()
+    router.web_agent = Mock()
+    router.calculator = Mock()
+
+    user_message = "Crée un document Word sur l'intelligence artificielle"
+
+    router.document_agent.process.return_value = {
+        "assistant": "Document créé",
+        "file": {"name": "document.docx"}
+    }
+
+    result = router.process(
+        message=user_message,
+        session_key="test_session",
+        account_email="test@example.com",
+        user_message=user_message
+    )
+
+    router.document_agent.process.assert_called_once_with(
+        user_message,
+        "test@example.com"
+    )
+    router.assistant.process.assert_not_called()
+
+    assert result["file"]["name"] == "document.docx"
