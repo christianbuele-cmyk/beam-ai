@@ -34,12 +34,7 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
     ]
 
     for index, text in enumerate(lines):
-        if index == 0:
-            document.add_heading(text, level=2)
-            continue
-
         next_text = lines[index + 1] if index + 1 < len(lines) else ""
-
         is_heading = (
             len(text) <= 70
             and not text.endswith((".", "!", "?"))
