@@ -52,9 +52,16 @@ Solicitud del usuario:
 
 Instrucciones:
 - Escribe en el mismo idioma que utiliza el usuario.
-- Desarrolla el tema solicitado con información útil.
-- Incluye una introducción, varios apartados y una conclusión.
-- Utiliza títulos claros y párrafos bien redactados.
+- Desarrolla el tema solicitado con información útil y ejemplos cuando corresponda.
+- Respeta la estructura, extensión y apartados solicitados por el usuario.
+- Si el usuario no especifica una estructura, organiza el contenido de forma profesional.
+- Utiliza ## seguido de un espacio para identificar cada apartado principal.
+- Utiliza ### seguido de un espacio para identificar los subapartados.
+- Escribe los párrafos normales sin símbolos Markdown.
+- Antes del contenido, escribe una línea con el formato TITULO_DOCUMENTO: seguida de un título breve, profesional y adecuado al tema solicitado.
+- Escribe el título en el idioma solicitado por el usuario.
+- Después del título, comienza el contenido con los apartados correspondientes.
+- No repitas el título principal dentro del contenido.
 - No copies literalmente la solicitud.
 - No incluyas instrucciones internas ni explicaciones sobre el proceso.
 - Devuelve únicamente el contenido del documento.
@@ -80,19 +87,19 @@ Instrucciones:
                 "file": None
             }
 
-        lines = [
-            line.strip()
-            for line in content.splitlines()
-            if line.strip()
-        ]
+        # Extraer el título dinámico sin eliminar apartados.
+        content = content.strip()
+        lines = content.splitlines()
 
-        if len(lines) >= 2:
-            candidate_title = lines[0].lstrip("# ").strip()
+        if lines:
+            first_line = lines[0].strip()
 
-            if 5 <= len(candidate_title) <= 120:
-                title = candidate_title
-                content = "\n".join(lines[1:])
+            if first_line.startswith("TITULO_DOCUMENTO:"):
+                candidate_title = first_line.split(":", 1)[1].strip()
 
+                if 5 <= len(candidate_title) <= 120:
+                    title = candidate_title
+                    content = "\n".join(lines[1:]).strip()
         file_path = generate_word(
             title,
             content,
