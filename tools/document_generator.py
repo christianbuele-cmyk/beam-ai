@@ -75,6 +75,21 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
             document.add_heading(text, level=2)
             continue
 
+        section_headings = {
+            "introducción",
+            "introduccion",
+            "conclusión",
+            "conclusion",
+            "introduction",
+            "conclusion",
+            "introducción générale",
+            "introduction générale",
+        }
+
+        if text.strip().rstrip(":").lower() in section_headings:
+            document.add_heading(text.rstrip(":"), level=2)
+            continue
+
         document.add_paragraph(text)
     document.save(file_path)
 
