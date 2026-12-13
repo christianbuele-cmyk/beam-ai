@@ -114,3 +114,58 @@ def test_memory_modules_use_isolated_database(isolated_database):
         ).fetchone()[2]
 
     assert database_file == str(isolated_database)
+
+def test_fastapi_import_uses_isolated_database(isolated_database):
+    import importlib
+    import os
+    import sys
+    import database
+
+    # Comprobar las condiciones antes de importar FastAPI.
+    assert "app" not in sys.modules
+    assert "DATABASE_URL" not in os.environ
+    assert os.environ["PYTHON_DOTENV_DISABLED"] == "1"
+
+    # La conexión debe apuntar a SQLite temporal.
+    with database.get_db_connection() as connection:
+        database_file = connection.execute(
+            "PRAGMA database_list"
+        ).fetchone()[2]
+
+    assert database_file == str(isolated_database)
+
+    # Comprobar las conexiones de los módulos ya cargados.
+    modules_to_check = [
+        "auth.session_store",
+        "memory.memory_store",
+        "memory.generated_file_store",
+        "memory.reminder_store",
+        "memory.pending_reminder_store",
+    ]
+
+    for module_name in modules_to_check:
+        module = sys.modules.get(module_name)
+
+        if module is not None:
+            assert (
+                module.get_db_connection
+                is database.get_db_connection
+            )
+
+    # Importar FastAPI después de activar el aislamiento.
+    brlox_app = importlib.import_module("app")
+
+    assert brlox_app.app is not None
+
+    # Comprobar que la inicialización creó las tablas esperadas.
+    with database.get_db_connection() as connection:
+        tables = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+
+    assert "accounts" in tables
+    assert "auth_sessions" in tables
+    assert "generated_files" in tables
