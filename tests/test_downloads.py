@@ -241,3 +241,50 @@ def test_generated_file_owner_isolation(isolated_database):
     )
 
     assert other_user_file is None
+
+
+def test_download_other_user_file_returns_404(isolated_database):
+    import importlib
+    import secrets
+    import sys
+
+    from fastapi.testclient import TestClient
+
+    # No reutilizar una aplicación importada anteriormente.
+    assert "app" not in sys.modules
+
+    # Importar FastAPI con SQLite temporal.
+    brlox_app = importlib.import_module("app")
+
+    from auth.session_store import create_auth_session
+    from memory.generated_file_store import save_generated_file
+
+    # Registrar un documento ficticio del usuario A.
+    file_id = save_generated_file(
+        account_email="usuario_a@example.com",
+        file_name="documento_prueba.docx",
+        file_path="archivo_ficticio.docx",
+        file_type="docx",
+    )
+
+    # Crear una sesión válida para el usuario B.
+    session_id = secrets.token_urlsafe(32)
+
+    auth_token = create_auth_session(
+        account_email="usuario_b@example.com",
+        session_id=session_id,
+    )
+
+    # Simular la cookie de autenticación del usuario B.
+    with TestClient(brlox_app.app) as client:
+        client.cookies.set(
+            "beam_session",
+            f"auth:{auth_token}",
+        )
+
+        response = client.get(
+            f"/files/download/{file_id}"
+        )
+
+    # El usuario B no debe acceder al documento del usuario A.
+    assert response.status_code == 404
