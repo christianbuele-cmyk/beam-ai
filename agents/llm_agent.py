@@ -399,6 +399,8 @@ Pregunta:
             contents=system_prompt
         )
 
+        if not isinstance(response.text, str) or not response.text.strip():
+            raise ValueError("Gemini ha devuelto una respuesta vacía")
 
         ai_duration_ms.record(
             (time.perf_counter() - gemini_started) * 1000,
