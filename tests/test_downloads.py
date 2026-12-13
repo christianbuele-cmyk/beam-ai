@@ -401,3 +401,73 @@ def test_invalid_file_ids_return_404(isolated_database):
             )
 
             assert response.status_code == 404
+
+
+def test_download_outside_allowed_directory_returns_404(
+    isolated_database, tmp_path, monkeypatch
+):
+    import importlib
+    import secrets
+    import sys
+
+    from fastapi.testclient import TestClient
+
+    # Evitar reutilizar una aplicación anterior.
+    assert "app" not in sys.modules
+
+    # Importar FastAPI con SQLite temporal.
+    brlox_app = importlib.import_module("app")
+
+    from auth.session_store import create_auth_session
+    from memory.generated_file_store import save_generated_file
+
+    # Crear dos directorios temporales independientes.
+    allowed_dir = tmp_path / "generated_files"
+    outside_dir = tmp_path / "outside_files"
+
+    allowed_dir.mkdir()
+    outside_dir.mkdir()
+
+    # Configurar el directorio autorizado temporal.
+    monkeypatch.setattr(
+        brlox_app,
+        "GENERATED_FILES_DIR",
+        allowed_dir
+    )
+
+    # Crear un archivo fuera del directorio autorizado.
+    outside_file = outside_dir / "documento_privado.txt"
+    outside_file.write_text(
+        "Contenido privado de prueba",
+        encoding="utf-8"
+    )
+
+    # Registrar el archivo a nombre del usuario A.
+    file_id = save_generated_file(
+        account_email="usuario_a@example.com",
+        file_name="documento_privado.txt",
+        file_path=str(outside_file),
+        file_type="txt",
+    )
+
+    # Crear una sesión autenticada para el propietario.
+    session_id = secrets.token_urlsafe(32)
+
+    auth_token = create_auth_session(
+        account_email="usuario_a@example.com",
+        session_id=session_id,
+    )
+
+    # Intentar descargar el archivo externo.
+    with TestClient(brlox_app.app) as client:
+        client.cookies.set(
+            "beam_session",
+            f"auth:{auth_token}",
+        )
+
+        response = client.get(
+            f"/files/download/{file_id}"
+        )
+
+    # El archivo externo debe quedar bloqueado.
+    assert response.status_code == 404
