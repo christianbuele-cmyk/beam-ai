@@ -355,3 +355,49 @@ def test_owner_can_download_file(isolated_database, tmp_path, monkeypatch):
     assert response.status_code == 200
     assert response.content == b"Contenido de prueba BRLOX AI"
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_invalid_file_ids_return_404(isolated_database):
+    import importlib
+    import secrets
+    import sys
+
+    from fastapi.testclient import TestClient
+    from auth.session_store import create_auth_session
+
+    # Evitar reutilizar una aplicación anterior.
+    assert "app" not in sys.modules
+
+    # Importar FastAPI con SQLite temporal.
+    brlox_app = importlib.import_module("app")
+
+    # Crear una sesión autenticada ficticia.
+    session_id = secrets.token_urlsafe(32)
+
+    auth_token = create_auth_session(
+        account_email="usuario_a@example.com",
+        session_id=session_id,
+    )
+
+    # Identificadores incorrectos.
+    invalid_ids = [
+        "abc123",
+        "a" * 31,
+        "a" * 33,
+        "g" * 32,
+        "A" * 32,
+        "1234-invalid-id",
+    ]
+
+    with TestClient(brlox_app.app) as client:
+        client.cookies.set(
+            "beam_session",
+            f"auth:{auth_token}",
+        )
+
+        for file_id in invalid_ids:
+            response = client.get(
+                f"/files/download/{file_id}"
+            )
+
+            assert response.status_code == 404
