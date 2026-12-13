@@ -192,3 +192,52 @@ def test_download_without_authentication(isolated_database):
 
     # Una descarga anónima debe ser rechazada.
     assert response.status_code == 401
+
+
+def test_generated_file_owner_isolation(isolated_database):
+    import database
+    from memory.generated_file_store import (
+        save_generated_file,
+        get_generated_file,
+    )
+
+    # Crear la tabla en SQLite temporal.
+    with database.get_db_connection() as connection:
+        connection.execute(
+            """
+            CREATE TABLE generated_files (
+                id TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            )
+            """
+        )
+        connection.commit()
+
+    # Registrar un documento ficticio del usuario A.
+    file_id = save_generated_file(
+        account_email="usuario_a@example.com",
+        file_name="documento_prueba.docx",
+        file_path="archivo_ficticio.docx",
+        file_type="docx",
+    )
+
+    # El propietario debe poder recuperar su registro.
+    owner_file = get_generated_file(
+        file_id,
+        "usuario_a@example.com"
+    )
+
+    assert owner_file is not None
+    assert owner_file["account_email"] == "usuario_a@example.com"
+
+    # Otro usuario no debe poder recuperar ese registro.
+    other_user_file = get_generated_file(
+        file_id,
+        "usuario_b@example.com"
+    )
+
+    assert other_user_file is None
