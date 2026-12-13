@@ -89,3 +89,46 @@ def test_empty_gemini_response_activates_grok():
     mock_grok.assert_called_once()
 
     assert result == fake_grok_response
+
+
+def test_document_mode_uses_grok_fallback():
+    # Simular un fallo de Gemini.
+    fake_gemini = Mock()
+    fake_gemini.models.generate_content.side_effect = RuntimeError(
+        "Gemini no disponible"
+    )
+
+    # Simular una respuesta de Grok.
+    fake_grok_response = (
+        "TITULO_DOCUMENTO: Inteligencia Artificial\n"
+        "## Introducción\n"
+        "La inteligencia artificial permite desarrollar "
+        "sistemas capaces de realizar tareas complejas."
+    )
+
+    with (
+        patch.object(llm_agent, "gemini_client", fake_gemini),
+        patch.object(
+            llm_agent,
+            "ask_grok",
+            return_value=fake_grok_response
+        ) as mock_grok,
+    ):
+        result = llm_agent.ask_llm(
+            "Crea un documento Word sobre inteligencia artificial",
+            document_mode=True
+        )
+
+    # Comprobar que Gemini fue consultado.
+    fake_gemini.models.generate_content.assert_called_once()
+
+    # Comprobar que Grok recuperó la respuesta.
+    mock_grok.assert_called_once()
+
+    # Verificar que Grok recibió instrucciones de modo documento.
+    prompt_sent = mock_grok.call_args.args[0]
+
+    assert "No apliques el límite habitual de 150 palabras" in prompt_sent
+
+    # Comprobar que se devuelve el contenido recuperado.
+    assert result == fake_grok_response
