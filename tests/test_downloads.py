@@ -169,3 +169,26 @@ def test_fastapi_import_uses_isolated_database(isolated_database):
     assert "accounts" in tables
     assert "auth_sessions" in tables
     assert "generated_files" in tables
+
+
+def test_download_without_authentication(isolated_database):
+    import importlib
+    import sys
+    from fastapi.testclient import TestClient
+
+    # Evitar reutilizar una aplicación importada anteriormente.
+    assert "app" not in sys.modules
+
+    # Importar FastAPI con SQLite temporal ya configurado.
+    brlox_app = importlib.import_module("app")
+
+    # Crear cliente HTTP sin autenticación.
+    with TestClient(brlox_app.app) as client:
+        file_id = "a" * 32
+
+        response = client.get(
+            f"/files/download/{file_id}"
+        )
+
+    # Una descarga anónima debe ser rechazada.
+    assert response.status_code == 401
