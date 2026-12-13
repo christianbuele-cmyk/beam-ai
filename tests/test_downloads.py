@@ -1,0 +1,116 @@
+import sqlite3
+
+def test_temporary_sqlite_database(tmp_path):
+    # Crear una base de datos exclusiva para esta prueba.
+    test_db = tmp_path / "brlox_test.db"
+
+    assert not test_db.exists()
+
+    # Crear y utilizar SQLite temporal.
+    with sqlite3.connect(test_db) as connection:
+        connection.execute(
+            """
+            CREATE TABLE test_isolation (
+                id INTEGER PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+            """
+        )
+
+        connection.execute(
+            "INSERT INTO test_isolation (value) VALUES (?)",
+            ("BRLOX TEST",)
+        )
+
+        connection.commit()
+
+        result = connection.execute(
+            "SELECT value FROM test_isolation"
+        ).fetchone()
+
+    assert result[0] == "BRLOX TEST"
+    assert test_db.exists()
+
+def test_isolated_database_connection(isolated_database):
+    import database
+
+    # La base temporal todavía no debe existir.
+    assert not isolated_database.exists()
+
+    # Utilizar la conexión redirigida por pytest.
+    with database.get_db_connection() as connection:
+        connection.execute(
+            """
+            CREATE TABLE isolation_check (
+                id INTEGER PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+            """
+        )
+
+        connection.execute(
+            "INSERT INTO isolation_check (value) VALUES (?)",
+            ("BRLOX ISOLATED",)
+        )
+
+        connection.commit()
+
+        result = connection.execute(
+            "SELECT value FROM isolation_check"
+        ).fetchone()
+
+    assert result["value"] == "BRLOX ISOLATED"
+    assert isolated_database.exists()
+
+def test_app_import_preconditions(isolated_database):
+    import os
+    import sys
+    import database
+
+    # La aplicación no debe estar importada previamente.
+    assert "app" not in sys.modules
+
+    # PostgreSQL debe permanecer desactivado.
+    assert "DATABASE_URL" not in os.environ
+
+    # No deben utilizarse credenciales reales.
+    assert os.environ["PYTHON_DOTENV_DISABLED"] == "1"
+    assert os.environ["GEMINI_API_KEY"] == "test-gemini"
+    assert os.environ["XAI_API_KEY"] == "test-grok"
+
+    # Comprobar que la conexión apunta a SQLite temporal.
+    with database.get_db_connection() as connection:
+        database_file = connection.execute(
+            "PRAGMA database_list"
+        ).fetchone()[2]
+
+    assert database_file == str(isolated_database)
+
+def test_memory_modules_use_isolated_database(isolated_database):
+    import sys
+    import database
+
+    modules_to_check = [
+        "memory.memory_store",
+        "memory.generated_file_store",
+        "memory.reminder_store",
+        "memory.pending_reminder_store",
+    ]
+
+    for module_name in modules_to_check:
+        module = sys.modules.get(module_name)
+
+        # Comprobar los módulos que ya están cargados.
+        if module is not None:
+            assert (
+                module.get_db_connection
+                is database.get_db_connection
+            )
+
+    # Verificar la conexión centralizada.
+    with database.get_db_connection() as connection:
+        database_file = connection.execute(
+            "PRAGMA database_list"
+        ).fetchone()[2]
+
+    assert database_file == str(isolated_database)
