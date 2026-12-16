@@ -28,6 +28,7 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
     document = Document()
 
     from docx.shared import Pt, RGBColor
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
 
     # Estilo del título principal
     title_style = document.styles["Heading 1"]
@@ -49,6 +50,7 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
     normal_style = document.styles["Normal"]
     normal_style.font.name = "Aptos"
     normal_style.font.size = Pt(11)
+    normal_style.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     normal_style.paragraph_format.space_after = Pt(8)
     normal_style.paragraph_format.line_spacing = 1.15
     normal_style.paragraph_format.widow_control = True
