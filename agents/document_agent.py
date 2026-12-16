@@ -25,7 +25,8 @@ class DocumentAgent:
     def process(
         self,
         message: str,
-        account_email: str
+        account_email: str,
+        conversation_id: str = ""
     ) -> dict:
         """
         Procesa una solicitud de generación de documentos.
