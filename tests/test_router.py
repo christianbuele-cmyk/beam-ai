@@ -42,7 +42,8 @@ def test_word_request_uses_document_agent():
     # Comprobar que se utiliza el mensaje original.
     router.document_agent.process.assert_called_once_with(
         user_message,
-        "test@example.com"
+        "test@example.com",
+        conversation_id=""
     )
 
     # Comprobar que no interviene el asistente conversacional.
@@ -170,7 +171,8 @@ def test_english_word_request():
 
     router.document_agent.process.assert_called_once_with(
         user_message,
-        "test@example.com"
+        "test@example.com",
+        conversation_id=""
     )
     router.assistant.process.assert_not_called()
 
@@ -202,7 +204,8 @@ def test_french_word_request():
 
     router.document_agent.process.assert_called_once_with(
         user_message,
-        "test@example.com"
+        "test@example.com",
+        conversation_id=""
     )
     router.assistant.process.assert_not_called()
 

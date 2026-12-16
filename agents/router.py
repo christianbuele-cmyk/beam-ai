@@ -54,7 +54,8 @@ class Router:
         if document_action and word_requested and account_email:
             return self.document_agent.process(
                 user_message if user_message is not None else message,
-                account_email
+                account_email,
+                conversation_id=conversation_id
             )
 
         # Seguridad: CalculatorAgent desactivado temporalmente.
