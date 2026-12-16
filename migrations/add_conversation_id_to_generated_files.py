@@ -39,4 +39,22 @@ def migrate_generated_files():
 
             columns = [row["name"] for row in result]
 
-        return "conversation_id" in columns
+        if not columns:
+            raise RuntimeError(
+                "La tabla generated_files no existe. "
+                "Inicializa la base de datos antes de ejecutar la migracion."
+            )
+
+        if "conversation_id" in columns:
+            return True
+
+        connection.execute(
+            """
+            ALTER TABLE generated_files
+            ADD COLUMN conversation_id TEXT
+            """
+        )
+
+        connection.commit()
+
+        return True
