@@ -58,3 +58,6 @@ def isolated_database(tmp_path, monkeypatch):
             )
 
     yield test_db
+
+    # Evitar reutilizar la aplicacion entre pruebas.
+    sys.modules.pop("app", None)
