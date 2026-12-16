@@ -48,3 +48,4 @@ data/users_db.json
 *.zip
 data/generated_files/
 data/test_generated_files/
+output/
