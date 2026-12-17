@@ -210,3 +210,61 @@ def test_french_word_request():
     router.assistant.process.assert_not_called()
 
     assert result["file"]["name"] == "document.docx"
+
+
+def test_word_recovery_uses_existing_document(monkeypatch):
+    import agents.router as router_module
+
+    # Crear Router sin inicializar agentes reales.
+    router = Router.__new__(Router)
+
+    router.document_agent = Mock()
+    router.assistant = Mock()
+    router.reminder = Mock()
+    router.web_agent = Mock()
+    router.calculator = Mock()
+
+    # Simular un documento previamente generado.
+    file_record = {
+        "id": "a" * 32,
+        "account_email": "test@example.com",
+        "file_name": "informe_anterior.docx",
+        "file_path": "archivo_ficticio.docx",
+        "file_type": "docx",
+        "conversation_id": "conversacion_001"
+    }
+
+    # Evitar consultas reales a la base de datos.
+    recovery_mock = Mock(return_value=file_record)
+
+    monkeypatch.setattr(
+        router_module,
+        "get_latest_generated_file",
+        recovery_mock
+    )
+
+    user_message = "BRLOX, recupera el último Word de esta conversación"
+
+    result = router.process(
+        message=user_message,
+        session_key="test_session",
+        account_email="test@example.com",
+        conversation_id="conversacion_001",
+        user_message=user_message
+    )
+
+    # Verificar que se busca por usuario y conversación.
+    recovery_mock.assert_called_once_with(
+        account_email="test@example.com",
+        conversation_id="conversacion_001"
+    )
+
+    # No debe generarse un documento nuevo.
+    router.document_agent.process.assert_not_called()
+
+    # Comprobar que se devuelve el documento existente.
+    assert result["file"]["id"] == "a" * 32
+    assert result["file"]["name"] == "informe_anterior.docx"
+    assert result["file"]["download_url"] == (
+        "/files/download/" + "a" * 32
+    )

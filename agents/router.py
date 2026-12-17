@@ -5,6 +5,7 @@ from agents.calculator import CalculatorAgent
 from agents.web_agent import WebAgent
 from agents.reminder import ReminderAgent
 from agents.document_agent import DocumentAgent
+from memory.generated_file_store import get_latest_generated_file
 
 class Router:
 
@@ -50,6 +51,49 @@ class Router:
                 "documento de word",
             ]
         )
+
+        # Detectar solicitudes explícitas de recuperación documental.
+        recovery_action = re.search(
+            r"^\s*(?:brlox[\s,!:]*)?"
+            r"(?:recupera|recuperar|descarga|descargar|"
+            r"retrieve|download|récupère|recupere|télécharge|telecharge)"
+            r"\b",
+            document_message_lower
+        ) is not None
+
+        recovery_requested = recovery_action and word_requested
+
+
+        if recovery_requested:
+            if not account_email or not conversation_id:
+                return {
+                    "assistant": "Necesitas una sesión y conversación válidas para recuperar documentos.",
+                    "file": None
+                }
+
+            file_record = get_latest_generated_file(
+                account_email=account_email,
+                conversation_id=conversation_id
+            )
+
+            if not file_record:
+                return {
+                    "assistant": "No he encontrado documentos Word en esta conversación.",
+                    "file": None
+                }
+
+            file_id = file_record["id"]
+
+            return {
+                "assistant": "He recuperado el último documento Word de esta conversación.",
+                "file": {
+                    "id": file_id,
+                    "name": file_record["file_name"],
+                    "type": file_record["file_type"],
+                    "download_url": f"/files/download/{file_id}"
+                }
+            }
+
 
         if document_action and word_requested and account_email:
             return self.document_agent.process(
