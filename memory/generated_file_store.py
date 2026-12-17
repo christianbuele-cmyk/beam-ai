@@ -130,3 +130,52 @@ def get_generated_file(
         ).fetchone()
 
     return dict(result) if result else None
+
+
+def get_latest_generated_file(
+    account_email: str,
+    conversation_id: str
+) -> dict | None:
+    """
+    Recupera el ultimo archivo generado en una conversacion.
+
+    La busqueda debe estar limitada al propietario
+    y a la conversacion indicada.
+    """
+    if not account_email or not conversation_id:
+        return None
+
+    clean_email = account_email.strip().lower()
+    clean_conversation_id = conversation_id.strip()
+
+    if not clean_email or not clean_conversation_id:
+        return None
+
+    placeholder = "%s" if os.getenv("DATABASE_URL") else "?"
+
+    query = f"""
+        SELECT
+            id,
+            account_email,
+            file_name,
+            file_path,
+            file_type,
+            created_at,
+            conversation_id
+        FROM generated_files
+        WHERE account_email = {placeholder}
+          AND conversation_id = {placeholder}
+        ORDER BY created_at DESC, id DESC
+        LIMIT 1
+    """
+
+    with get_db_connection() as connection:
+        result = connection.execute(
+            query,
+            (
+                clean_email,
+                clean_conversation_id
+            )
+        ).fetchone()
+
+    return dict(result) if result else None
