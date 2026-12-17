@@ -344,6 +344,48 @@ def test_word_recovery_missing_file(monkeypatch, tmp_path):
     assert "no está disponible" in result["assistant"]
 
 
+def test_word_recovery_without_account(monkeypatch):
+    import agents.router as router_module
+
+    # Crear Router sin inicializar agentes reales.
+    router = Router.__new__(Router)
+
+    router.document_agent = Mock()
+    router.assistant = Mock()
+    router.reminder = Mock()
+    router.web_agent = Mock()
+    router.calculator = Mock()
+
+    # Simular la recuperación para impedir consultas reales.
+    recovery_mock = Mock()
+
+    monkeypatch.setattr(
+        router_module,
+        "get_latest_generated_file",
+        recovery_mock
+    )
+
+    user_message = "BRLOX, recupera el último Word de esta conversación"
+
+    result = router.process(
+        message=user_message,
+        session_key="test_session",
+        account_email="",
+        conversation_id="conversacion_001",
+        user_message=user_message
+    )
+
+    # No debe consultar documentos sin cuenta.
+    recovery_mock.assert_not_called()
+
+    # No debe generar documentos.
+    router.document_agent.process.assert_not_called()
+
+    # Debe rechazar la recuperación.
+    assert result["file"] is None
+    assert "sesión y conversación válidas" in result["assistant"]
+
+
 def test_word_recovery_rejects_outside_file(monkeypatch, tmp_path):
     import agents.router as router_module
 
@@ -410,3 +452,45 @@ def test_word_recovery_rejects_outside_file(monkeypatch, tmp_path):
     # No debe ofrecer un enlace a un archivo externo.
     assert result["file"] is None
     assert "no está disponible" in result["assistant"]
+
+
+def test_word_recovery_without_conversation(monkeypatch):
+    import agents.router as router_module
+
+    # Crear Router sin inicializar agentes reales.
+    router = Router.__new__(Router)
+
+    router.document_agent = Mock()
+    router.assistant = Mock()
+    router.reminder = Mock()
+    router.web_agent = Mock()
+    router.calculator = Mock()
+
+    # Impedir consultas reales a la base de datos.
+    recovery_mock = Mock()
+
+    monkeypatch.setattr(
+        router_module,
+        "get_latest_generated_file",
+        recovery_mock
+    )
+
+    user_message = "BRLOX, recupera el último Word de esta conversación"
+
+    result = router.process(
+        message=user_message,
+        session_key="test_session",
+        account_email="test@example.com",
+        conversation_id="",
+        user_message=user_message
+    )
+
+    # No debe consultar documentos sin conversación.
+    recovery_mock.assert_not_called()
+
+    # No debe generar otro documento.
+    router.document_agent.process.assert_not_called()
+
+    # Debe rechazar la recuperación.
+    assert result["file"] is None
+    assert "sesión y conversación válidas" in result["assistant"]
