@@ -111,7 +111,8 @@ Instrucciones:
             account_email=account_email,
             file_name="documento_brlox.docx",
             file_path=str(Path(file_path).resolve()),
-            file_type="docx"
+            file_type="docx",
+            conversation_id=conversation_id
         )
 
         return {

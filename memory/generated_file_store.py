@@ -100,7 +100,6 @@ def get_generated_file(
     account_email: str
 ) -> dict | None:
     """
-    """
     Recupera un archivo únicamente si pertenece a la cuenta indicada.
     """
     if not file_id or not account_email:
