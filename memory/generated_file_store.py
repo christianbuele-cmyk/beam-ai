@@ -170,6 +170,31 @@ def get_latest_generated_file(
     """
 
     with get_db_connection() as connection:
+
+        # Comprobar si la columna existe antes de consultar.
+        if os.getenv("DATABASE_URL"):
+            columns_result = connection.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                AND table_name = 'generated_files'
+                """
+            ).fetchall()
+
+            columns = [row["column_name"] for row in columns_result]
+
+        else:
+            columns_result = connection.execute(
+                "PRAGMA table_info(generated_files)"
+            ).fetchall()
+
+            columns = [row["name"] for row in columns_result]
+
+        # Mantener compatibilidad con tablas antiguas.
+        if "conversation_id" not in columns:
+            return None
+
         result = connection.execute(
             query,
             (

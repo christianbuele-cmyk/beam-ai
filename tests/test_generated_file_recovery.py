@@ -198,3 +198,31 @@ def test_recovery_empty_conversation(isolated_database):
 
     # No debe devolver ningún documento.
     assert result is None
+
+
+def test_recovery_without_conversation_column(isolated_database):
+
+    # Crear una tabla antigua sin conversation_id.
+    with sqlite3.connect(isolated_database) as connection:
+        connection.execute(
+            """
+            CREATE TABLE generated_files (
+                id TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            )
+            """
+        )
+        connection.commit()
+
+    # La recuperación debe ser compatible con tablas antiguas.
+    result = generated_file_store.get_latest_generated_file(
+        account_email="usuario@example.com",
+        conversation_id="conversacion_001"
+    )
+
+    # No debe provocar un error SQL.
+    assert result is None
