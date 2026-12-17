@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 from agents.assistant import AssistantAgent
 from agents.calculator import CalculatorAgent
@@ -79,6 +80,26 @@ class Router:
             if not file_record:
                 return {
                     "assistant": "No he encontrado documentos Word en esta conversación.",
+                    "file": None
+                }
+
+            # Validar que el archivo existe y está en el directorio autorizado.
+            allowed_dir = getattr(
+                self,
+                "generated_files_dir",
+                Path("data/generated_files")
+            ).resolve()
+            file_path = Path(file_record["file_path"]).resolve()
+
+            if (
+                not file_path.is_relative_to(allowed_dir)
+                or not file_path.is_file()
+            ):
+                return {
+                    "assistant": (
+                        "He encontrado el registro del documento, "
+                        "pero el archivo ya no está disponible para descargar."
+                    ),
                     "file": None
                 }
 
