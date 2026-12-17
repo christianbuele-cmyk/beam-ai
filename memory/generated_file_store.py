@@ -9,44 +9,89 @@ def save_generated_file(
     account_email: str,
     file_name: str,
     file_path: str,
-    file_type: str
+    file_type: str,
+    conversation_id: str = ""
 ) -> str:
     """
     Registra un archivo generado y devuelve su identificador.
+
+    conversation_id es opcional para mantener la compatibilidad
+    con las llamadas existentes.
     """
     file_id = uuid4().hex
     created_at = int(time.time())
 
     placeholder = "%s" if os.getenv("DATABASE_URL") else "?"
+    clean_conversation_id = str(conversation_id or "").strip()
 
-    query = f"""
-        INSERT INTO generated_files (
-            id,
-            account_email,
-            file_name,
-            file_path,
-            file_type,
-            created_at
-        )
-        VALUES (
-            {", ".join([placeholder] * 6)}
-        )
-    """
+    base_columns = [
+        "id",
+        "account_email",
+        "file_name",
+        "file_path",
+        "file_type",
+        "created_at",
+    ]
+
+    base_values = [
+        file_id,
+        account_email.strip().lower(),
+        file_name,
+        file_path,
+        file_type,
+        created_at,
+    ]
 
     with get_db_connection() as connection:
+
+        if os.getenv("DATABASE_URL"):
+            result = connection.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                  AND table_name = 'generated_files'
+                """
+            ).fetchall()
+
+            columns = [row["column_name"] for row in result]
+
+        else:
+            result = connection.execute(
+                "PRAGMA table_info(generated_files)"
+            ).fetchall()
+
+            columns = [row["name"] for row in result]
+
+        has_conversation_id = "conversation_id" in columns
+
+        columns_to_insert = list(base_columns)
+        values_to_insert = list(base_values)
+
+        if has_conversation_id and clean_conversation_id:
+            columns_to_insert.append("conversation_id")
+            values_to_insert.append(clean_conversation_id)
+
+        columns_sql = ", ".join(columns_to_insert)
+        placeholders_sql = ", ".join(
+            [placeholder] * len(values_to_insert)
+        )
+
+        query = f"""
+            INSERT INTO generated_files (
+                {columns_sql}
+            )
+            VALUES (
+                {placeholders_sql}
+            )
+        """
+
         connection.execute(
             query,
-            (
-                file_id,
-                account_email.strip().lower(),
-                file_name,
-                file_path,
-                file_type,
-                created_at
-            )
+            tuple(values_to_insert)
         )
-        connection.commit()
 
+        connection.commit()
     return file_id
 
 
@@ -54,6 +99,7 @@ def get_generated_file(
     file_id: str,
     account_email: str
 ) -> dict | None:
+    """
     """
     Recupera un archivo únicamente si pertenece a la cuenta indicada.
     """
