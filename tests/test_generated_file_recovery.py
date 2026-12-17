@@ -1,0 +1,200 @@
+import sqlite3
+
+from memory import generated_file_store
+
+
+def test_recover_latest_document(isolated_database):
+
+    # Crear tabla con soporte para conversation_id.
+    with sqlite3.connect(isolated_database) as connection:
+        connection.execute(
+            """
+            CREATE TABLE generated_files (
+                id TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                conversation_id TEXT
+            )
+            """
+        )
+        connection.commit()
+
+    # Registrar el primer documento.
+    first_id = generated_file_store.save_generated_file(
+        account_email="usuario@example.com",
+        file_name="primer_documento.docx",
+        file_path="primer_documento.docx",
+        file_type="docx",
+        conversation_id="conversacion_001"
+    )
+
+    # Registrar el segundo documento.
+    second_id = generated_file_store.save_generated_file(
+        account_email="usuario@example.com",
+        file_name="segundo_documento.docx",
+        file_path="segundo_documento.docx",
+        file_type="docx",
+        conversation_id="conversacion_001"
+    )
+
+    # Establecer fechas diferentes para evitar empates.
+    with sqlite3.connect(isolated_database) as connection:
+        connection.execute(
+            "UPDATE generated_files SET created_at = ? WHERE id = ?",
+            (1700000000, first_id)
+        )
+
+        connection.execute(
+            "UPDATE generated_files SET created_at = ? WHERE id = ?",
+            (1700000001, second_id)
+        )
+
+        connection.commit()
+
+    # Recuperar el documento más reciente.
+    result = generated_file_store.get_latest_generated_file(
+        account_email="usuario@example.com",
+        conversation_id="conversacion_001"
+    )
+
+    assert result is not None
+    assert result["id"] == second_id
+    assert result["id"] != first_id
+
+
+def test_recovery_rejects_other_user(isolated_database):
+
+    # Crear tabla temporal con conversation_id.
+    with sqlite3.connect(isolated_database) as connection:
+        connection.execute(
+            """
+            CREATE TABLE generated_files (
+                id TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                conversation_id TEXT
+            )
+            """
+        )
+        connection.commit()
+
+    # Registrar documento perteneciente al usuario A.
+    file_id = generated_file_store.save_generated_file(
+        account_email="usuario_a@example.com",
+        file_name="documento_privado.docx",
+        file_path="documento_privado.docx",
+        file_type="docx",
+        conversation_id="conversacion_001"
+    )
+
+    # El usuario B intenta recuperar el documento.
+    result = generated_file_store.get_latest_generated_file(
+        account_email="usuario_b@example.com",
+        conversation_id="conversacion_001"
+    )
+
+    # No debe obtener documentos del usuario A.
+    assert result is None
+
+    # El propietario sí debe recuperar su documento.
+    owner_result = generated_file_store.get_latest_generated_file(
+        account_email="usuario_a@example.com",
+        conversation_id="conversacion_001"
+    )
+
+    assert owner_result is not None
+    assert owner_result["id"] == file_id
+
+
+def test_recovery_isolates_conversations(isolated_database):
+
+    # Crear tabla temporal con conversation_id.
+    with sqlite3.connect(isolated_database) as connection:
+        connection.execute(
+            """
+            CREATE TABLE generated_files (
+                id TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                conversation_id TEXT
+            )
+            """
+        )
+        connection.commit()
+
+    # Registrar un documento en la conversación A.
+    file_a = generated_file_store.save_generated_file(
+        account_email="usuario@example.com",
+        file_name="documento_a.docx",
+        file_path="documento_a.docx",
+        file_type="docx",
+        conversation_id="conversacion_A"
+    )
+
+    # Registrar otro documento en la conversación B.
+    file_b = generated_file_store.save_generated_file(
+        account_email="usuario@example.com",
+        file_name="documento_b.docx",
+        file_path="documento_b.docx",
+        file_type="docx",
+        conversation_id="conversacion_B"
+    )
+
+    # Recuperar el documento de la conversación A.
+    result_a = generated_file_store.get_latest_generated_file(
+        account_email="usuario@example.com",
+        conversation_id="conversacion_A"
+    )
+
+    # Recuperar el documento de la conversación B.
+    result_b = generated_file_store.get_latest_generated_file(
+        account_email="usuario@example.com",
+        conversation_id="conversacion_B"
+    )
+
+    # Cada conversación debe recuperar su propio documento.
+    assert result_a is not None
+    assert result_b is not None
+
+    assert result_a["id"] == file_a
+    assert result_b["id"] == file_b
+
+    assert result_a["id"] != result_b["id"]
+
+
+def test_recovery_empty_conversation(isolated_database):
+
+    # Crear tabla temporal con conversation_id.
+    with sqlite3.connect(isolated_database) as connection:
+        connection.execute(
+            """
+            CREATE TABLE generated_files (
+                id TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                conversation_id TEXT
+            )
+            """
+        )
+        connection.commit()
+
+    # Buscar documentos en una conversación vacía.
+    result = generated_file_store.get_latest_generated_file(
+        account_email="usuario@example.com",
+        conversation_id="conversacion_vacia"
+    )
+
+    # No debe devolver ningún documento.
+    assert result is None
