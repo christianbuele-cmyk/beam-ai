@@ -454,3 +454,77 @@ def test_sqlite_creation_order_is_sequential(isolated_database):
 
         assert counter is not None
         assert counter[0] == 3
+
+
+def test_recovery_with_legacy_null_creation_order(isolated_database):
+
+    # Preparar una tabla con el esquema actualizado.
+    with sqlite3.connect(isolated_database) as connection:
+        connection.execute(
+            """
+            CREATE TABLE generated_files (
+                id TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                conversation_id TEXT,
+                created_at_ns BIGINT,
+                creation_order BIGINT
+            )
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE TABLE generated_file_counters (
+                counter_name TEXT PRIMARY KEY,
+                last_value BIGINT NOT NULL
+            )
+            """
+        )
+
+        # Simular un documento antiguo sin numeracion secuencial.
+        connection.execute(
+            """
+            INSERT INTO generated_files (
+                id, account_email, file_name, file_path,
+                file_type, created_at, conversation_id,
+                created_at_ns, creation_order
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "legacy_document",
+                "usuario@example.com",
+                "antiguo.docx",
+                "antiguo.docx",
+                "docx",
+                1700000000,
+                "conversacion_001",
+                1700000000000000000,
+                None
+            )
+        )
+
+        connection.commit()
+
+    # Guardar un documento nuevo con numeracion secuencial.
+    new_id = generated_file_store.save_generated_file(
+        account_email="usuario@example.com",
+        file_name="nuevo.docx",
+        file_path="nuevo.docx",
+        file_type="docx",
+        conversation_id="conversacion_001"
+    )
+
+    # Recuperar el ultimo documento de la conversacion.
+    result = generated_file_store.get_latest_generated_file(
+        account_email="usuario@example.com",
+        conversation_id="conversacion_001"
+    )
+
+    assert result is not None
+    assert result["id"] == new_id
+    assert result["id"] != "legacy_document"

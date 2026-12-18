@@ -258,7 +258,7 @@ def get_latest_generated_file(
         if "creation_order" in columns:
             query = query.replace(
                 "ORDER BY created_at DESC, id DESC",
-                "ORDER BY creation_order DESC, created_at DESC, id DESC"
+                "ORDER BY (creation_order IS NULL) ASC, creation_order DESC, created_at DESC, id DESC"
             )
 
         # Mantener alta precision cuando no exista orden secuencial.
