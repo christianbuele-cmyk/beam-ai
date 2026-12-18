@@ -306,3 +306,76 @@ def test_recovery_same_second_order(isolated_database, monkeypatch):
     assert result is not None
     assert result["id"] == second_id
     assert result["id"] != first_id
+
+
+def test_recovery_exact_timestamp_tie(isolated_database, monkeypatch):
+    from uuid import UUID
+
+    # Crear tabla temporal con alta precisión.
+    with sqlite3.connect(isolated_database) as connection:
+        connection.execute(
+            """
+            CREATE TABLE generated_files (
+                id TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                conversation_id TEXT,
+                created_at_ns BIGINT
+            )
+            """
+        )
+        connection.commit()
+
+    # UUID controlados: el primero es mayor que el segundo.
+    ids = iter([
+        UUID("ffffffff-ffff-4fff-8fff-ffffffffffff"),
+        UUID("00000000-0000-4000-8000-000000000001")
+    ])
+
+    monkeypatch.setattr(
+        generated_file_store,
+        "uuid4",
+        lambda: next(ids)
+    )
+
+    # Ambos documentos comparten exactamente la misma fecha.
+    monkeypatch.setattr(
+        generated_file_store.time,
+        "time",
+        lambda: 1700000000.0
+    )
+
+    monkeypatch.setattr(
+        generated_file_store.time,
+        "time_ns",
+        lambda: 1700000000000000001
+    )
+
+    first_id = generated_file_store.save_generated_file(
+        account_email="usuario@example.com",
+        file_name="primero.docx",
+        file_path="primero.docx",
+        file_type="docx",
+        conversation_id="conversacion_001"
+    )
+
+    second_id = generated_file_store.save_generated_file(
+        account_email="usuario@example.com",
+        file_name="segundo.docx",
+        file_path="segundo.docx",
+        file_type="docx",
+        conversation_id="conversacion_001"
+    )
+
+    result = generated_file_store.get_latest_generated_file(
+        account_email="usuario@example.com",
+        conversation_id="conversacion_001"
+    )
+
+    # Debe recuperar el segundo documento.
+    assert result is not None
+    assert result["id"] == second_id
+    assert result["id"] != first_id
