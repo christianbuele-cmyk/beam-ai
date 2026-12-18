@@ -6,6 +6,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from docx import Document
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from openpyxl import Workbook
 from reportlab.pdfgen import canvas
 
@@ -54,25 +56,34 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
     normal_style.paragraph_format.space_after = Pt(8)
     normal_style.paragraph_format.line_spacing = 1.15
     normal_style.paragraph_format.widow_control = True
-    # Portada profesional de BRLOX AI.
-    cover_brand = document.add_paragraph()
-    cover_brand.alignment = WD_ALIGN_PARAGRAPH.CENTER
-
-    brand_run = cover_brand.add_run("BRLOX AI")
-    brand_run.font.name = "Aptos Display"
-    brand_run.font.size = Pt(16)
-    brand_run.font.bold = True
-    brand_run.font.color.rgb = RGBColor(47, 111, 196)
 
     cover_title = document.add_paragraph()
     cover_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    cover_title.paragraph_format.space_before = Pt(90)
+    cover_title.paragraph_format.space_before = Pt(180)
 
     title_run = cover_title.add_run(title)
     title_run.font.name = "Aptos Display"
     title_run.font.size = Pt(28)
     title_run.font.bold = True
     title_run.font.color.rgb = RGBColor(35, 55, 85)
+
+    # Separador profesional mediante borde real de Word.
+    cover_separator = document.add_paragraph()
+    cover_separator.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    cover_separator.paragraph_format.space_before = Pt(18)
+
+    paragraph_properties = cover_separator._p.get_or_add_pPr()
+    borders = OxmlElement("w:pBdr")
+
+    bottom_border = OxmlElement("w:bottom")
+    bottom_border.set(qn("w:val"), "single")
+    bottom_border.set(qn("w:sz"), "8")
+    bottom_border.set(qn("w:color"), "2F6FC4")
+    bottom_border.set(qn("w:space"), "4")
+
+    borders.append(bottom_border)
+    paragraph_properties.append(borders)
+
 
     document.add_page_break()
 

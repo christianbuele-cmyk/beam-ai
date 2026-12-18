@@ -63,9 +63,14 @@ def test_generate_word_creates_valid_docx(tmp_path):
     assert headings["Conclusiones"] == "Heading 2"
 
 
-    # Comprobar la portada de BRLOX AI.
-    assert document.paragraphs[0].text == "BRLOX AI"
-    assert document.paragraphs[1].text == title
+    # Comprobar la portada sin marca obligatoria.
+    assert document.paragraphs[0].text == title
+
+    # La plataforma no debe aparecer como marca independiente.
+    assert not any(
+        paragraph.text.strip() == "BRLOX AI"
+        for paragraph in document.paragraphs
+    )
 
     # El titulo debe conservarse tambien en el cuerpo.
     assert sum(
