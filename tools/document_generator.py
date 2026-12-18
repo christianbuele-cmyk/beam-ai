@@ -54,6 +54,29 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
     normal_style.paragraph_format.space_after = Pt(8)
     normal_style.paragraph_format.line_spacing = 1.15
     normal_style.paragraph_format.widow_control = True
+    # Portada profesional de BRLOX AI.
+    cover_brand = document.add_paragraph()
+    cover_brand.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    brand_run = cover_brand.add_run("BRLOX AI")
+    brand_run.font.name = "Aptos Display"
+    brand_run.font.size = Pt(16)
+    brand_run.font.bold = True
+    brand_run.font.color.rgb = RGBColor(47, 111, 196)
+
+    cover_title = document.add_paragraph()
+    cover_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    cover_title.paragraph_format.space_before = Pt(90)
+
+    title_run = cover_title.add_run(title)
+    title_run.font.name = "Aptos Display"
+    title_run.font.size = Pt(28)
+    title_run.font.bold = True
+    title_run.font.color.rgb = RGBColor(35, 55, 85)
+
+    document.add_page_break()
+
+    # Mantener el titulo principal dentro del documento.
     document.add_heading(title, level=1)
 
     lines = [

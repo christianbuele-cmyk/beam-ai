@@ -61,3 +61,21 @@ def test_generate_word_creates_valid_docx(tmp_path):
     assert headings["Resumen ejecutivo"] == "Heading 2"
     assert headings["Objetivos"] == "Heading 3"
     assert headings["Conclusiones"] == "Heading 2"
+
+
+    # Comprobar la portada de BRLOX AI.
+    assert document.paragraphs[0].text == "BRLOX AI"
+    assert document.paragraphs[1].text == title
+
+    # El titulo debe conservarse tambien en el cuerpo.
+    assert sum(
+        paragraph.text == title
+        for paragraph in document.paragraphs
+    ) == 2
+
+    # Comprobar que existe un salto de pagina.
+    page_breaks = document.element.body.xpath(
+        './/w:br[@w:type="page"]'
+    )
+
+    assert len(page_breaks) >= 1
