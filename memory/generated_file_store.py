@@ -20,6 +20,8 @@ def save_generated_file(
     """
     file_id = uuid4().hex
     created_at = int(time.time())
+    created_at_ns = time.time_ns()
+
 
     placeholder = "%s" if os.getenv("DATABASE_URL") else "?"
     clean_conversation_id = str(conversation_id or "").strip()
@@ -64,6 +66,7 @@ def save_generated_file(
             columns = [row["name"] for row in result]
 
         has_conversation_id = "conversation_id" in columns
+        has_created_at_ns = "created_at_ns" in columns
 
         columns_to_insert = list(base_columns)
         values_to_insert = list(base_values)
@@ -71,6 +74,10 @@ def save_generated_file(
         if has_conversation_id and clean_conversation_id:
             columns_to_insert.append("conversation_id")
             values_to_insert.append(clean_conversation_id)
+
+        if has_created_at_ns:
+            columns_to_insert.append("created_at_ns")
+            values_to_insert.append(created_at_ns)
 
         columns_sql = ", ".join(columns_to_insert)
         placeholders_sql = ", ".join(
@@ -194,6 +201,13 @@ def get_latest_generated_file(
         # Mantener compatibilidad con tablas antiguas.
         if "conversation_id" not in columns:
             return None
+
+        # Utilizar alta precisión cuando la columna exista.
+        if "created_at_ns" in columns:
+            query = query.replace(
+                "ORDER BY created_at DESC, id DESC",
+                "ORDER BY COALESCE(created_at_ns, created_at * 1000000000) DESC, id DESC"
+            )
 
         result = connection.execute(
             query,

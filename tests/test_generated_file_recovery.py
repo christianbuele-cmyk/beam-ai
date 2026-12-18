@@ -242,7 +242,8 @@ def test_recovery_same_second_order(isolated_database, monkeypatch):
                 file_path TEXT NOT NULL,
                 file_type TEXT NOT NULL,
                 created_at INTEGER NOT NULL,
-                conversation_id TEXT
+                conversation_id TEXT,
+                created_at_ns BIGINT
             )
             """
         )
@@ -260,12 +261,25 @@ def test_recovery_same_second_order(isolated_database, monkeypatch):
         lambda: next(ids)
     )
 
-    # Ambos documentos se crean durante el mismo segundo.
+    # Ambos documentos comparten el mismo segundo.
     monkeypatch.setattr(
         generated_file_store.time,
         "time",
         lambda: 1700000000.0
     )
+
+    # Marcas de nanosegundos controladas y ordenadas.
+    timestamps_ns = iter([
+        1700000000000000001,
+        1700000000000000002
+    ])
+
+    monkeypatch.setattr(
+        generated_file_store.time,
+        "time_ns",
+        lambda: next(timestamps_ns)
+    )
+
 
     first_id = generated_file_store.save_generated_file(
         account_email="usuario@example.com",
