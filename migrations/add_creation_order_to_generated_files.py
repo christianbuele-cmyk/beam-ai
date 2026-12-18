@@ -46,15 +46,35 @@ def migrate_creation_order():
                 "La tabla generated_files no existe."
             )
 
-        if "creation_order" in columns:
-            return True
+        if "creation_order" not in columns:
+            connection.execute(
+                """
+                ALTER TABLE generated_files
+                ADD COLUMN creation_order BIGINT
+                """
+            )
 
-        connection.execute(
-            """
-            ALTER TABLE generated_files
-            ADD COLUMN creation_order BIGINT
-            """
-        )
+        if os.getenv("DATABASE_URL"):
+            # Preparar la secuencia de PostgreSQL.
+            connection.execute(
+                """
+                CREATE SEQUENCE IF NOT EXISTS generated_file_creation_order_seq
+                AS BIGINT
+                START WITH 1
+                INCREMENT BY 1
+                """
+            )
+
+        else:
+            # Preparar el contador para SQLite.
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS generated_file_counters (
+                    counter_name TEXT PRIMARY KEY,
+                    last_value BIGINT NOT NULL
+                )
+                """
+            )
 
         connection.commit()
 

@@ -141,3 +141,56 @@ def test_creation_order_migration_is_repeatable(tmp_path, monkeypatch):
         ]
 
         assert columns.count("creation_order") == 1
+
+
+def test_creation_order_creates_sqlite_counter(tmp_path, monkeypatch):
+    database_path = tmp_path / "test_creation_order_counter.db"
+
+    def test_connection():
+        connection = sqlite3.connect(database_path)
+        connection.row_factory = sqlite3.Row
+        return connection
+
+    # Impedir conexiones a PostgreSQL.
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    # Utilizar exclusivamente SQLite temporal.
+    monkeypatch.setattr(
+        migration,
+        "get_db_connection",
+        test_connection
+    )
+
+    # Crear la tabla documental original.
+    with test_connection() as connection:
+        connection.execute(
+            """
+            CREATE TABLE generated_files (
+                id TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                conversation_id TEXT,
+                created_at_ns BIGINT
+            )
+            """
+        )
+        connection.commit()
+
+    # Ejecutar la migración en SQLite temporal.
+    assert migration.migrate_creation_order() is True
+
+    # Comprobar que existe la tabla auxiliar.
+    with test_connection() as connection:
+        result = connection.execute(
+            """
+            SELECT name
+            FROM sqlite_master
+            WHERE type = 'table'
+              AND name = 'generated_file_counters'
+            """
+        ).fetchone()
+
+        assert result is not None
