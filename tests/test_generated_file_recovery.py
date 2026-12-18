@@ -323,10 +323,21 @@ def test_recovery_exact_timestamp_tie(isolated_database, monkeypatch):
                 file_type TEXT NOT NULL,
                 created_at INTEGER NOT NULL,
                 conversation_id TEXT,
-                created_at_ns BIGINT
+                created_at_ns BIGINT,
+                creation_order BIGINT
             )
             """
         )
+
+        connection.execute(
+            """
+            CREATE TABLE generated_file_counters (
+                counter_name TEXT PRIMARY KEY,
+                last_value BIGINT NOT NULL
+            )
+            """
+        )
+
         connection.commit()
 
     # UUID controlados: el primero es mayor que el segundo.
@@ -379,3 +390,67 @@ def test_recovery_exact_timestamp_tie(isolated_database, monkeypatch):
     assert result is not None
     assert result["id"] == second_id
     assert result["id"] != first_id
+
+
+def test_sqlite_creation_order_is_sequential(isolated_database):
+
+    # Crear las tablas necesarias en SQLite temporal.
+    with sqlite3.connect(isolated_database) as connection:
+        connection.execute(
+            """
+            CREATE TABLE generated_files (
+                id TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                conversation_id TEXT,
+                created_at_ns BIGINT,
+                creation_order BIGINT
+            )
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE TABLE generated_file_counters (
+                counter_name TEXT PRIMARY KEY,
+                last_value BIGINT NOT NULL
+            )
+            """
+        )
+        connection.commit()
+
+    # Registrar tres documentos consecutivos.
+    for number in range(1, 4):
+        generated_file_store.save_generated_file(
+            account_email="usuario@example.com",
+            file_name=f"documento_{number}.docx",
+            file_path=f"documento_{number}.docx",
+            file_type="docx",
+            conversation_id="conversacion_001"
+        )
+
+    # Comprobar el orden asignado.
+    with sqlite3.connect(isolated_database) as connection:
+        rows = connection.execute(
+            """
+            SELECT creation_order
+            FROM generated_files
+            ORDER BY creation_order ASC
+            """
+        ).fetchall()
+
+        assert [row[0] for row in rows] == [1, 2, 3]
+
+        counter = connection.execute(
+            """
+            SELECT last_value
+            FROM generated_file_counters
+            WHERE counter_name = 'generated_files'
+            """
+        ).fetchone()
+
+        assert counter is not None
+        assert counter[0] == 3

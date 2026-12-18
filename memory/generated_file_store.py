@@ -46,6 +46,10 @@ def save_generated_file(
 
     with get_db_connection() as connection:
 
+        # Reservar la escritura en SQLite antes de asignar el orden.
+        if not os.getenv("DATABASE_URL"):
+            connection.execute("BEGIN IMMEDIATE")
+
         if os.getenv("DATABASE_URL"):
             result = connection.execute(
                 """
@@ -67,6 +71,50 @@ def save_generated_file(
 
         has_conversation_id = "conversation_id" in columns
         has_created_at_ns = "created_at_ns" in columns
+        has_creation_order = "creation_order" in columns
+
+        creation_order = None
+
+        if has_creation_order and not os.getenv("DATABASE_URL"):
+            # Inicializar el contador si todavía no existe.
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO generated_file_counters (
+                    counter_name, last_value
+                )
+                VALUES ('generated_files', 0)
+                """
+            )
+
+            # Incrementar dentro de la transacción protegida.
+            connection.execute(
+                """
+                UPDATE generated_file_counters
+                SET last_value = last_value + 1
+                WHERE counter_name = 'generated_files'
+                """
+            )
+
+            result = connection.execute(
+                """
+                SELECT last_value
+                FROM generated_file_counters
+                WHERE counter_name = 'generated_files'
+                """
+            ).fetchone()
+
+            creation_order = result["last_value"]
+
+        if has_creation_order and os.getenv("DATABASE_URL"):
+            # Obtener el siguiente numero de la secuencia PostgreSQL.
+            result = connection.execute(
+                """
+                SELECT nextval('generated_file_creation_order_seq')
+                AS creation_order
+                """
+            ).fetchone()
+
+            creation_order = result["creation_order"]
 
         columns_to_insert = list(base_columns)
         values_to_insert = list(base_values)
@@ -78,6 +126,10 @@ def save_generated_file(
         if has_created_at_ns:
             columns_to_insert.append("created_at_ns")
             values_to_insert.append(created_at_ns)
+
+        if has_creation_order and creation_order is not None:
+            columns_to_insert.append("creation_order")
+            values_to_insert.append(creation_order)
 
         columns_sql = ", ".join(columns_to_insert)
         placeholders_sql = ", ".join(
@@ -202,8 +254,15 @@ def get_latest_generated_file(
         if "conversation_id" not in columns:
             return None
 
-        # Utilizar alta precisión cuando la columna exista.
-        if "created_at_ns" in columns:
+        # Priorizar el orden secuencial cuando este disponible.
+        if "creation_order" in columns:
+            query = query.replace(
+                "ORDER BY created_at DESC, id DESC",
+                "ORDER BY creation_order DESC, created_at DESC, id DESC"
+            )
+
+        # Mantener alta precision cuando no exista orden secuencial.
+        elif "created_at_ns" in columns:
             query = query.replace(
                 "ORDER BY created_at DESC, id DESC",
                 "ORDER BY COALESCE(created_at_ns, created_at * 1000000000) DESC, id DESC"
