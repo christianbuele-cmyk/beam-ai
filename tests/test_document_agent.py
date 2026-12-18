@@ -1,0 +1,96 @@
+import sqlite3
+
+from agents.document_agent import DocumentAgent
+import agents.document_agent as document_agent_module
+
+
+def test_document_agent_generates_and_registers_word(
+    isolated_database,
+    tmp_path,
+    monkeypatch
+):
+    # Preparar la tabla documental en SQLite temporal.
+    with sqlite3.connect(isolated_database) as connection:
+        connection.execute(
+            """
+            CREATE TABLE generated_files (
+                id TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                conversation_id TEXT,
+                created_at_ns BIGINT,
+                creation_order BIGINT
+            )
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE TABLE generated_file_counters (
+                counter_name TEXT PRIMARY KEY,
+                last_value BIGINT NOT NULL
+            )
+            """
+        )
+
+        connection.commit()
+
+    # Simular la respuesta de la IA.
+    monkeypatch.setattr(
+        document_agent_module,
+        "ask_llm",
+        lambda *args, **kwargs: (
+            "TITULO_DOCUMENTO: Informe de prueba\n"
+            "## Resumen\n"
+            "Contenido de prueba."
+        )
+    )
+
+    # Simular la generacion del archivo Word.
+    def fake_generate_word(title, content, output_dir):
+        file_path = tmp_path / "documento_prueba.docx"
+        file_path.write_bytes(b"Documento de prueba")
+        return str(file_path)
+
+    monkeypatch.setattr(
+        document_agent_module,
+        "generate_word",
+        fake_generate_word
+    )
+
+    agent = DocumentAgent()
+    agent.output_dir = tmp_path
+
+    result = agent.process(
+        message="Genera un informe Word",
+        account_email="usuario@example.com",
+        conversation_id="conversacion_001"
+    )
+
+    # Comprobar la respuesta del agente.
+    assert result["file"] is not None
+
+    file_id = result["file"]["id"]
+
+    assert result["file"]["download_url"] == (
+        f"/files/download/{file_id}"
+    )
+
+    # Comprobar el registro en SQLite temporal.
+    with sqlite3.connect(isolated_database) as connection:
+        row = connection.execute(
+            """
+            SELECT account_email, conversation_id, creation_order
+            FROM generated_files
+            WHERE id = ?
+            """,
+            (file_id,)
+        ).fetchone()
+
+    assert row is not None
+    assert row[0] == "usuario@example.com"
+    assert row[1] == "conversacion_001"
+    assert row[2] == 1
