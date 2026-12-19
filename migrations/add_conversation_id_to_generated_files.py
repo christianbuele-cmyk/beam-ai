@@ -26,7 +26,8 @@ def migrate_generated_files():
                 """
                 SELECT column_name
                 FROM information_schema.columns
-                WHERE table_name = 'generated_files'
+                WHERE table_schema = current_schema()
+                  AND table_name = 'generated_files'
                 """
             ).fetchall()
 
