@@ -51,6 +51,9 @@ def test_document_agent_generates_and_registers_word(
 
     # Simular la generacion del archivo Word.
     def fake_generate_word(title, content, output_dir):
+        assert title == "Informe de prueba"
+        assert "TITULO_DOCUMENTO:" not in content
+
         file_path = tmp_path / "documento_prueba.docx"
         file_path.write_bytes(b"Documento de prueba")
         return str(file_path)
@@ -94,3 +97,74 @@ def test_document_agent_generates_and_registers_word(
     assert row[0] == "usuario@example.com"
     assert row[1] == "conversacion_001"
     assert row[2] == 1
+
+
+def test_document_agent_uses_neutral_default_title(
+    isolated_database,
+    tmp_path,
+    monkeypatch
+):
+    # Preparar las tablas en SQLite temporal.
+    with sqlite3.connect(isolated_database) as connection:
+        connection.execute(
+            """
+            CREATE TABLE generated_files (
+                id TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                conversation_id TEXT,
+                created_at_ns BIGINT,
+                creation_order BIGINT
+            )
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE TABLE generated_file_counters (
+                counter_name TEXT PRIMARY KEY,
+                last_value BIGINT NOT NULL
+            )
+            """
+        )
+
+        connection.commit()
+
+    # Simular una respuesta sin titulo personalizado.
+    monkeypatch.setattr(
+        document_agent_module,
+        "ask_llm",
+        lambda *args, **kwargs: (
+            "## Resumen\n"
+            "Contenido de prueba."
+        )
+    )
+
+    # Verificar el titulo recibido por el generador.
+    def fake_generate_word(title, content, output_dir):
+        assert title == "Documento"
+        assert "BRLOX AI" not in title
+
+        file_path = tmp_path / "documento_neutral.docx"
+        file_path.write_bytes(b"Documento de prueba")
+        return str(file_path)
+
+    monkeypatch.setattr(
+        document_agent_module,
+        "generate_word",
+        fake_generate_word
+    )
+
+    agent = DocumentAgent()
+    agent.output_dir = tmp_path
+
+    result = agent.process(
+        message="Genera un informe Word",
+        account_email="usuario@example.com",
+        conversation_id="conversacion_002"
+    )
+
+    assert result["file"] is not None

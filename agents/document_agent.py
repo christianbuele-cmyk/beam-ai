@@ -43,7 +43,7 @@ class DocumentAgent:
                 "file": None
             }
 
-        title = "Documento BRLOX AI"
+        title = "Documento"
 
         prompt = f"""
 Redacta el contenido de un documento Word profesional.
