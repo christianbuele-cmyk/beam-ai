@@ -168,3 +168,115 @@ def test_document_agent_uses_neutral_default_title(
     )
 
     assert result["file"] is not None
+
+
+def test_document_agent_real_word_integration(
+    isolated_database,
+    tmp_path,
+    monkeypatch
+):
+    from pathlib import Path
+    from docx import Document
+
+    # Preparar las tablas en SQLite temporal.
+    with sqlite3.connect(isolated_database) as connection:
+        connection.execute(
+            """
+            CREATE TABLE generated_files (
+                id TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                conversation_id TEXT,
+                created_at_ns BIGINT,
+                creation_order BIGINT
+            )
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE TABLE generated_file_counters (
+                counter_name TEXT PRIMARY KEY,
+                last_value BIGINT NOT NULL
+            )
+            """
+        )
+
+        connection.commit()
+
+    # Simular la respuesta de la IA.
+    monkeypatch.setattr(
+        document_agent_module,
+        "ask_llm",
+        lambda *args, **kwargs: (
+            "TITULO_DOCUMENTO: Informe profesional de prueba\n"
+            "## Resumen ejecutivo\n"
+            "Este es el primer parrafo y continua\n"
+            "en una segunda linea del mismo parrafo.\n"
+            "\n"
+            "Este es un segundo parrafo independiente.\n"
+            "## Conclusiones\n"
+            "El documento conserva su estructura."
+        )
+    )
+
+    agent = DocumentAgent()
+    agent.output_dir = tmp_path
+
+    result = agent.process(
+        message="Genera un informe Word profesional",
+        account_email="usuario@example.com",
+        conversation_id="conversacion_integracion"
+    )
+
+    assert result["file"] is not None
+
+    file_id = result["file"]["id"]
+
+    # Recuperar la ruta registrada en SQLite temporal.
+    with sqlite3.connect(isolated_database) as connection:
+        row = connection.execute(
+            """
+            SELECT file_path, account_email, conversation_id
+            FROM generated_files
+            WHERE id = ?
+            """,
+            (file_id,)
+        ).fetchone()
+
+    assert row is not None
+    assert row[1] == "usuario@example.com"
+    assert row[2] == "conversacion_integracion"
+
+    # Abrir el Word real generado.
+    file_path = Path(row[0])
+
+    assert file_path.is_file()
+    assert file_path.suffix == ".docx"
+
+    document = Document(file_path)
+
+    paragraphs = [
+        paragraph.text
+        for paragraph in document.paragraphs
+        if paragraph.text.strip()
+    ]
+
+    assert "Informe profesional de prueba" in paragraphs
+    assert "Resumen ejecutivo" in paragraphs
+    assert "Conclusiones" in paragraphs
+
+    assert (
+        "Este es el primer parrafo y continua "
+        "en una segunda linea del mismo parrafo."
+    ) in paragraphs
+
+    assert "Este es un segundo parrafo independiente." in paragraphs
+
+    assert not any(
+        paragraph.strip() == "BRLOX AI"
+        for paragraph in paragraphs
+    )
