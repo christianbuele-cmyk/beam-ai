@@ -65,6 +65,9 @@ Instrucciones:
 - No repitas el título principal dentro del contenido.
 - No copies literalmente la solicitud.
 - No incluyas instrucciones internas ni explicaciones sobre el proceso.
+- No incluyas BRLOX AI como marca, empresa, autor, firma o entidad responsable del documento, salvo que el usuario lo solicite expresamente o sea parte del tema solicitado.
+- Si el usuario especifica una empresa, organización o autor, respeta esa información sin sustituirla por BRLOX AI.
+- No añadas logotipos, firmas ni referencias comerciales que el usuario no haya solicitado.
 - Devuelve únicamente el contenido del documento.
 """
 
