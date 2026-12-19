@@ -90,16 +90,37 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
     # Mantener el titulo principal dentro del documento.
     document.add_heading(title, level=1)
 
-    lines = [
-        line.strip()
-        for line in content.splitlines()
-        if line.strip()
-    ]
+    # Conservar la estructura de parrafos y apartados.
+    lines = content.splitlines()
+    paragraph_lines = []
 
-    for index, text in enumerate(lines):
+    section_headings = {
+        "introducción",
+        "introduccion",
+        "conclusión",
+        "conclusion",
+        "introduction",
+        "introducción générale",
+        "introduction générale",
+    }
+
+    def flush_paragraph():
+        if paragraph_lines:
+            document.add_paragraph(" ".join(paragraph_lines))
+            paragraph_lines.clear()
+
+    for line in lines:
+        text = line.strip()
+
+        # Una linea vacia separa parrafos.
+        if not text:
+            flush_paragraph()
+            continue
+
         markdown_heading = re.match(r"^(#{1,3})\s+(.+)$", text)
 
         if markdown_heading:
+            flush_paragraph()
             heading_text = markdown_heading.group(2).strip()
             heading_level = min(len(markdown_heading.group(1)), 3)
             document.add_heading(heading_text, level=heading_level)
@@ -108,25 +129,21 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
         numbered_heading = re.match(r"^\d+[.)]\s+(.+)$", text)
 
         if numbered_heading and len(text) <= 120:
+            flush_paragraph()
             document.add_heading(text, level=2)
             continue
 
-        section_headings = {
-            "introducción",
-            "introduccion",
-            "conclusión",
-            "conclusion",
-            "introduction",
-            "conclusion",
-            "introducción générale",
-            "introduction générale",
-        }
-
-        if text.strip().rstrip(":").lower() in section_headings:
+        if text.rstrip(":").lower() in section_headings:
+            flush_paragraph()
             document.add_heading(text.rstrip(":"), level=2)
             continue
 
-        document.add_paragraph(text)
+        # Las lineas consecutivas forman un mismo parrafo.
+        paragraph_lines.append(text)
+
+    # Guardar el ultimo parrafo pendiente.
+    flush_paragraph()
+
     document.save(file_path)
 
     return str(file_path)

@@ -84,3 +84,45 @@ def test_generate_word_creates_valid_docx(tmp_path):
     )
 
     assert len(page_breaks) >= 1
+
+
+def test_generate_word_preserves_paragraph_structure(tmp_path):
+    title = "Prueba de estructura de parrafos"
+
+    content = (
+        "## Introduccion\n"
+        "Este es el primer parrafo y continua\n"
+        "en una segunda linea del mismo parrafo.\n"
+        "\n"
+        "Este es un segundo parrafo independiente.\n"
+        "\n"
+        "## Conclusiones\n"
+        "El documento debe conservar su estructura."
+    )
+
+    file_path = generate_word(
+        title,
+        content,
+        str(tmp_path)
+    )
+
+    document = Document(file_path)
+
+    paragraphs = [
+        paragraph.text
+        for paragraph in document.paragraphs
+        if paragraph.text.strip()
+    ]
+
+    # Las dos lineas deben formar un unico parrafo.
+    assert (
+        "Este es el primer parrafo y continua "
+        "en una segunda linea del mismo parrafo."
+    ) in paragraphs
+
+    # El segundo parrafo debe mantenerse independiente.
+    assert "Este es un segundo parrafo independiente." in paragraphs
+
+    # Los apartados deben conservarse.
+    assert "Introduccion" in paragraphs
+    assert "Conclusiones" in paragraphs
