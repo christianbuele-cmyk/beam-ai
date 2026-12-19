@@ -7,7 +7,7 @@ from tools.document_generator import generate_word
 
 def test_generate_word_creates_valid_docx(tmp_path):
 
-    title = "Informe de prueba BRLOX AI"
+    title = "Informe profesional de prueba"
 
     content = (
         "## Resumen ejecutivo\n"
