@@ -148,6 +148,10 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
             and rows[1] is not None
             and len(rows[0]) > 0
             and len(rows[0]) == len(rows[1])
+            and all(
+                row is not None and len(row) == len(rows[0])
+                for row in rows[2:]
+            )
             and is_table_separator(original_lines[1])
         )
 

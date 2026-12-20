@@ -298,3 +298,44 @@ def test_generate_word_ignores_invalid_markdown_table(tmp_path):
         "Pero no contiene encabezados ni separadores validos."
         in paragraphs
     )
+
+
+def test_generate_word_preserves_malformed_table_rows(tmp_path):
+    title = "Tabla con columnas incorrectas"
+
+    content = (
+        "## Inventario\n"
+        "\n"
+        "| Producto | Cantidad |\n"
+        "|---|---|\n"
+        "| Teclado | 10 | Extra |\n"
+        "| Raton |\n"
+        "\n"
+        "Fin del inventario."
+    )
+
+    file_path = generate_word(
+        title,
+        content,
+        str(tmp_path)
+    )
+
+    document = Document(file_path)
+
+    # Una tabla con filas inconsistentes no debe
+    # convertirse perdiendo informacion.
+    assert len(document.tables) == 0
+
+    paragraphs = [
+        paragraph.text
+        for paragraph in document.paragraphs
+    ]
+
+    # Conservar todas las filas originales.
+    assert "| Producto | Cantidad |" in paragraphs
+    assert "|---|---|" in paragraphs
+    assert "| Teclado | 10 | Extra |" in paragraphs
+    assert "| Raton |" in paragraphs
+
+    # Conservar tambien el contenido posterior.
+    assert "Fin del inventario." in paragraphs
