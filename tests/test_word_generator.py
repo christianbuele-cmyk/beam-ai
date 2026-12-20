@@ -126,3 +126,51 @@ def test_generate_word_preserves_paragraph_structure(tmp_path):
     # Los apartados deben conservarse.
     assert "Introduccion" in paragraphs
     assert "Conclusiones" in paragraphs
+
+
+def test_generate_word_converts_markdown_tables(tmp_path):
+    title = "Prueba de tablas Word"
+
+    content = (
+        "## Tipos de codigos\n"
+        "\n"
+        "| Codigo | Aplicacion |\n"
+        "|---|---|\n"
+        "| EAN-13 | Comercio |\n"
+        "| Code 128 | Logistica |\n"
+        "\n"
+        "La tabla debe aparecer antes de este parrafo."
+    )
+
+    file_path = generate_word(
+        title,
+        content,
+        str(tmp_path)
+    )
+
+    document = Document(file_path)
+
+    # Debe existir una tabla real de Word.
+    assert len(document.tables) == 1
+
+    table = document.tables[0]
+
+    # Comprobar dimensiones.
+    assert len(table.rows) == 3
+    assert len(table.columns) == 2
+
+    # Comprobar encabezados.
+    assert table.cell(0, 0).text == "Codigo"
+    assert table.cell(0, 1).text == "Aplicacion"
+
+    # Comprobar contenido.
+    assert table.cell(1, 0).text == "EAN-13"
+    assert table.cell(1, 1).text == "Comercio"
+    assert table.cell(2, 0).text == "Code 128"
+    assert table.cell(2, 1).text == "Logistica"
+
+    # El contenido posterior debe conservarse.
+    assert any(
+        paragraph.text == "La tabla debe aparecer antes de este parrafo."
+        for paragraph in document.paragraphs
+    )

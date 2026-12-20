@@ -94,6 +94,84 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
     lines = content.splitlines()
     paragraph_lines = []
 
+    table_lines = []
+
+    def parse_table_row(line):
+        """
+        Convierte una fila Markdown en una lista de celdas.
+        """
+        text = line.strip()
+
+        if not text.startswith("|") or not text.endswith("|"):
+            return None
+
+        return [
+            cell.strip()
+            for cell in text.strip("|").split("|")
+        ]
+
+    def is_table_separator(line):
+        """
+        Detecta la fila separadora de una tabla Markdown.
+        """
+        cells = parse_table_row(line)
+
+        if not cells:
+            return False
+
+        return all(
+            re.fullmatch(r":?-{3,}:?", cell) is not None
+            for cell in cells
+        )
+
+    def flush_table():
+        """
+        Convierte las filas Markdown acumuladas
+        en una tabla real de Microsoft Word.
+        """
+        if not table_lines:
+            return
+
+        rows = [
+            parse_table_row(line)
+            for line in table_lines
+        ]
+
+        table_lines.clear()
+
+        if len(rows) < 2:
+            return
+
+        # La segunda fila debe ser el separador Markdown.
+        if not is_table_separator(
+            "|" + "|".join(rows[1]) + "|"
+        ):
+            return
+
+        headers = rows[0]
+        data_rows = rows[2:]
+
+        if not headers:
+            return
+
+        table = document.add_table(
+            rows=1,
+            cols=len(headers)
+        )
+
+        table.style = "Table Grid"
+
+        # Encabezados.
+        for index, header in enumerate(headers):
+            table.cell(0, index).text = header
+
+        # Filas de datos.
+        for row in data_rows:
+            cells = table.add_row().cells
+
+            for index, value in enumerate(row[:len(headers)]):
+                cells[index].text = value
+
     section_headings = {
         "introducción",
         "introduccion",
@@ -111,6 +189,16 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
 
     for line in lines:
         text = line.strip()
+
+        # Acumular filas de tablas Markdown.
+        if parse_table_row(text) is not None:
+            flush_paragraph()
+            table_lines.append(text)
+            continue
+
+        # Finalizar la tabla antes de procesar otro contenido.
+        if table_lines:
+            flush_table()
 
         # Una linea vacia separa parrafos.
         if not text:
@@ -140,6 +228,10 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
 
         # Las lineas consecutivas forman un mismo parrafo.
         paragraph_lines.append(text)
+
+    # Guardar la ultima tabla pendiente.
+    if table_lines:
+        flush_table()
 
     # Guardar el ultimo parrafo pendiente.
     flush_paragraph()
