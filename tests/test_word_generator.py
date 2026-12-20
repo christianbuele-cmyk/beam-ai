@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from docx import Document
+from docx.oxml.ns import qn
 
 from tools.document_generator import generate_word
 
@@ -168,6 +169,20 @@ def test_generate_word_converts_markdown_tables(tmp_path):
     assert table.cell(1, 1).text == "Comercio"
     assert table.cell(2, 0).text == "Code 128"
     assert table.cell(2, 1).text == "Logistica"
+    # Comprobar el formato profesional de los encabezados.
+    for cell in table.rows[0].cells:
+
+        # Verificar el fondo azul claro.
+        shading = cell._tc.tcPr.find(qn("w:shd"))
+
+        assert shading is not None
+        assert shading.get(qn("w:fill")) == "DCEAF7"
+
+        # Verificar negrita y color azul oscuro.
+        for paragraph in cell.paragraphs:
+            for run in paragraph.runs:
+                assert run.bold is True
+                assert str(run.font.color.rgb) == "233755"
 
     # El contenido posterior debe conservarse.
     assert any(

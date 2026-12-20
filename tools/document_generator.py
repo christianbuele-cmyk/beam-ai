@@ -170,9 +170,24 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
 
         table.style = "Table Grid"
 
-        # Encabezados.
+        # Encabezados con formato profesional.
         for index, header in enumerate(headers):
-            table.cell(0, index).text = header
+            cell = table.cell(0, index)
+            cell.text = header
+
+            # Fondo azul claro.
+            cell_properties = cell._tc.get_or_add_tcPr()
+
+            shading = OxmlElement("w:shd")
+            shading.set(qn("w:fill"), "DCEAF7")
+            cell_properties.append(shading)
+
+            # Texto en negrita y azul oscuro.
+            for paragraph in cell.paragraphs:
+                for run in paragraph.runs:
+                    run.bold = True
+                    run.font.color.rgb = RGBColor(35, 55, 85)
+
 
         # Filas de datos.
         for row in data_rows:
