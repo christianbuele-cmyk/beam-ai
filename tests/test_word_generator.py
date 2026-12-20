@@ -354,3 +354,36 @@ def test_generate_word_preserves_malformed_table_rows(tmp_path):
 
     # Conservar tambien el contenido posterior.
     assert "Fin del inventario." in paragraphs
+
+
+def test_generate_word_table_rows_do_not_split(tmp_path):
+    title = "Tabla sin division de filas"
+
+    content = (
+        "## Inventario\n"
+        "\n"
+        "| Producto | Cantidad |\n"
+        "|---|---|\n"
+        "| Teclado | 10 |\n"
+        "| Raton | 5 |"
+    )
+
+    file_path = generate_word(
+        title,
+        content,
+        str(tmp_path)
+    )
+
+    document = Document(file_path)
+
+    assert len(document.tables) == 1
+
+    table = document.tables[0]
+
+    # Todas las filas deben tener w:cantSplit.
+    for row in table.rows:
+        row_properties = row._tr.get_or_add_trPr()
+
+        cant_split = row_properties.find(qn("w:cantSplit"))
+
+        assert cant_split is not None

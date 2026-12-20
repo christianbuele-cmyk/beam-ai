@@ -169,6 +169,12 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
         )
 
         table.style = "Table Grid"
+        # Evitar que las filas se dividan entre paginas.
+        for row in table.rows:
+            row_properties = row._tr.get_or_add_trPr()
+
+            cant_split = OxmlElement("w:cantSplit")
+            row_properties.append(cant_split)
 
         # Encabezados con formato profesional.
         for index, header in enumerate(headers):
@@ -191,7 +197,14 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
 
         # Filas de datos.
         for row in data_rows:
-            cells = table.add_row().cells
+            table_row = table.add_row()
+            cells = table_row.cells
+
+            # Evitar dividir esta fila entre paginas.
+            row_properties = table_row._tr.get_or_add_trPr()
+
+            cant_split = OxmlElement("w:cantSplit")
+            row_properties.append(cant_split)
 
             for index, value in enumerate(row[:len(headers)]):
                 cells[index].text = value
