@@ -387,3 +387,41 @@ def test_generate_word_table_rows_do_not_split(tmp_path):
         cant_split = row_properties.find(qn("w:cantSplit"))
 
         assert cant_split is not None
+
+
+def test_generate_word_table_header_repeats(tmp_path):
+    title = "Tabla con cabecera repetible"
+
+    content = (
+        "## Inventario\n"
+        "\n"
+        "| Producto | Cantidad |\n"
+        "|---|---|\n"
+        "| Teclado | 10 |\n"
+        "| Raton | 5 |"
+    )
+
+    file_path = generate_word(
+        title,
+        content,
+        str(tmp_path)
+    )
+
+    document = Document(file_path)
+
+    assert len(document.tables) == 1
+
+    table = document.tables[0]
+
+    # La primera fila debe ser una cabecera repetible.
+    header_properties = table.rows[0]._tr.get_or_add_trPr()
+
+    tbl_header = header_properties.find(qn("w:tblHeader"))
+
+    assert tbl_header is not None
+
+    # Las filas de datos no deben ser cabeceras repetibles.
+    for row in table.rows[1:]:
+        row_properties = row._tr.get_or_add_trPr()
+
+        assert row_properties.find(qn("w:tblHeader")) is None

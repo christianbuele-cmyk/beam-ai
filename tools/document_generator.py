@@ -176,6 +176,14 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
             cant_split = OxmlElement("w:cantSplit")
             row_properties.append(cant_split)
 
+        # Repetir los encabezados cuando la tabla ocupe varias paginas.
+        header_row = table.rows[0]
+        header_properties = header_row._tr.get_or_add_trPr()
+
+        repeat_header = OxmlElement("w:tblHeader")
+        repeat_header.set(qn("w:val"), "true")
+        header_properties.append(repeat_header)
+
         # Encabezados con formato profesional.
         for index, header in enumerate(headers):
             cell = table.cell(0, index)
