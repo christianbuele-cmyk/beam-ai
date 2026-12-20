@@ -132,6 +132,8 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
         if not table_lines:
             return
 
+        original_lines = table_lines.copy()
+
         rows = [
             parse_table_row(line)
             for line in table_lines
@@ -139,20 +141,23 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
 
         table_lines.clear()
 
-        if len(rows) < 2:
-            return
+        # Comprobar que existe una estructura de tabla valida.
+        valid_table = (
+            len(rows) >= 2
+            and rows[0] is not None
+            and rows[1] is not None
+            and len(rows[0]) > 0
+            and len(rows[0]) == len(rows[1])
+            and is_table_separator(original_lines[1])
+        )
 
-        # La segunda fila debe ser el separador Markdown.
-        if not is_table_separator(
-            "|" + "|".join(rows[1]) + "|"
-        ):
+        if not valid_table:
+            for original_line in original_lines:
+                document.add_paragraph(original_line)
             return
 
         headers = rows[0]
         data_rows = rows[2:]
-
-        if not headers:
-            return
 
         table = document.add_table(
             rows=1,

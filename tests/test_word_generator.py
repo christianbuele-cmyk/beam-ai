@@ -174,3 +174,127 @@ def test_generate_word_converts_markdown_tables(tmp_path):
         paragraph.text == "La tabla debe aparecer antes de este parrafo."
         for paragraph in document.paragraphs
     )
+
+
+def test_generate_word_table_at_end(tmp_path):
+    title = "Tabla al final"
+
+    content = (
+        "## Inventario\n"
+        "\n"
+        "| Producto | Cantidad |\n"
+        "|---|---|\n"
+        "| Teclado | 10 |\n"
+        "| Raton | 5 |"
+    )
+
+    file_path = generate_word(
+        title,
+        content,
+        str(tmp_path)
+    )
+
+    document = Document(file_path)
+
+    assert len(document.tables) == 1
+
+    table = document.tables[0]
+
+    assert len(table.rows) == 3
+    assert len(table.columns) == 2
+
+    assert table.cell(0, 0).text == "Producto"
+    assert table.cell(0, 1).text == "Cantidad"
+
+    assert table.cell(1, 0).text == "Teclado"
+    assert table.cell(1, 1).text == "10"
+
+    assert table.cell(2, 0).text == "Raton"
+    assert table.cell(2, 1).text == "5"
+
+
+def test_generate_word_multiple_tables(tmp_path):
+    title = "Documento con varias tablas"
+
+    content = (
+        "## Primera tabla\n"
+        "\n"
+        "| Producto | Cantidad |\n"
+        "|---|---|\n"
+        "| Teclado | 10 |\n"
+        "\n"
+        "Texto entre ambas tablas.\n"
+        "\n"
+        "## Segunda tabla\n"
+        "\n"
+        "| Codigo | Estado | Responsable |\n"
+        "|---|---|---|\n"
+        "| A001 | Activo | Equipo A |\n"
+        "| A002 | Pendiente | Equipo B |"
+    )
+
+    file_path = generate_word(
+        title,
+        content,
+        str(tmp_path)
+    )
+
+    document = Document(file_path)
+
+    assert len(document.tables) == 2
+
+    first_table = document.tables[0]
+    second_table = document.tables[1]
+
+    # Primera tabla: dos columnas.
+    assert len(first_table.columns) == 2
+    assert len(first_table.rows) == 2
+    assert first_table.cell(1, 0).text == "Teclado"
+
+    # Segunda tabla: tres columnas.
+    assert len(second_table.columns) == 3
+    assert len(second_table.rows) == 3
+    assert second_table.cell(2, 0).text == "A002"
+    assert second_table.cell(2, 2).text == "Equipo B"
+
+    # Conservar el texto entre tablas.
+    assert any(
+        paragraph.text == "Texto entre ambas tablas."
+        for paragraph in document.paragraphs
+    )
+
+
+def test_generate_word_ignores_invalid_markdown_table(tmp_path):
+    title = "Documento sin tablas validas"
+
+    content = (
+        "## Observaciones\n"
+        "\n"
+        "| Este texto parece una tabla |\n"
+        "\n"
+        "Pero no contiene encabezados ni separadores validos."
+    )
+
+    file_path = generate_word(
+        title,
+        content,
+        str(tmp_path)
+    )
+
+    document = Document(file_path)
+
+    # No debe generarse ninguna tabla.
+    assert len(document.tables) == 0
+
+    # El texto original debe conservarse.
+    paragraphs = [
+        paragraph.text
+        for paragraph in document.paragraphs
+    ]
+
+    assert "| Este texto parece una tabla |" in paragraphs
+
+    assert (
+        "Pero no contiene encabezados ni separadores validos."
+        in paragraphs
+    )
