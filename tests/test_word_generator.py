@@ -425,3 +425,44 @@ def test_generate_word_table_header_repeats(tmp_path):
         row_properties = row._tr.get_or_add_trPr()
 
         assert row_properties.find(qn("w:tblHeader")) is None
+
+
+def test_generate_word_table_uses_available_width(tmp_path):
+    title = "Tabla ajustada a los margenes"
+
+    content = (
+        "## Inventario\n"
+        "\n"
+        "| Producto | Cantidad |\n"
+        "|---|---|\n"
+        "| Teclado | 10 |\n"
+        "| Raton | 5 |"
+    )
+
+    file_path = generate_word(
+        title,
+        content,
+        str(tmp_path)
+    )
+
+    document = Document(file_path)
+
+    assert len(document.tables) == 1
+
+    table = document.tables[0]
+    section = document.sections[0]
+
+    # Calcular el ancho disponible entre margenes.
+    available_width = (
+        section.page_width
+        - section.left_margin
+        - section.right_margin
+    )
+
+    # La tabla debe utilizar el ancho disponible.
+    total_column_width = sum(
+        column.width
+        for column in table.columns
+    )
+
+    assert abs(total_column_width - available_width) <= 12700
