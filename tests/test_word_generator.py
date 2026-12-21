@@ -506,3 +506,46 @@ def test_generate_word_table_uses_available_width(tmp_path):
     )
 
     assert abs(total_column_width - available_width) <= 12700
+
+def test_generate_word_has_professional_footer(tmp_path):
+    title = "Informe profesional"
+
+    content = (
+        "## Resumen ejecutivo\n"
+        "Contenido de prueba.\n"
+        "## Conclusiones\n"
+        "Resultado final."
+    )
+
+    file_path = generate_word(
+        title,
+        content,
+        str(tmp_path)
+    )
+
+    document = Document(file_path)
+    section = document.sections[0]
+
+    # La portada debe tener encabezado y pie diferenciados.
+    assert section.different_first_page_header_footer is True
+
+    # El pie debe incluir el titulo del documento.
+    footer_text = " ".join(
+        paragraph.text
+        for paragraph in section.footer.paragraphs
+    )
+
+    assert title in footer_text
+
+    # La numeracion debe utilizar el campo PAGE de Word.
+    footer_xml = section.footer._element.xml
+
+    assert "PAGE" in footer_xml
+
+    # La portada no debe mostrar el mismo pie.
+    first_footer_text = " ".join(
+        paragraph.text
+        for paragraph in section.first_page_footer.paragraphs
+    )
+
+    assert title not in first_footer_text

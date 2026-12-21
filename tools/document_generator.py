@@ -29,8 +29,30 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
 
     document = Document()
 
+    # Configurar una portada sin encabezado ni pie.
+    section = document.sections[0]
+    section.different_first_page_header_footer = True
+
     from docx.shared import Pt, RGBColor
     from docx.enum.text import WD_ALIGN_PARAGRAPH
+
+    # Pie profesional para las paginas interiores.
+    footer = section.footer
+    footer_paragraph = footer.paragraphs[0]
+
+    footer_paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+
+    # Titulo del documento.
+    footer_run = footer_paragraph.add_run(f"{title}  |  ")
+    footer_run.font.name = "Aptos"
+    footer_run.font.size = Pt(9)
+    footer_run.font.color.rgb = RGBColor(100, 110, 125)
+
+    # Campo automatico de numero de pagina.
+    page_field = OxmlElement("w:fldSimple")
+    page_field.set(qn("w:instr"), "PAGE")
+
+    footer_paragraph._p.append(page_field)
 
     # Estilo del título principal
     title_style = document.styles["Heading 1"]
