@@ -419,7 +419,14 @@ Pregunta:
 
         ai_errors.add(1, gemini_attributes)
 
-        print("ERROR REAL DE GEMINI:", type(e).__name__)
+        print(
+            "ERROR REAL DE GEMINI:",
+            type(e).__name__,
+            "ESTADO:",
+            getattr(e, "status", "NO DISPONIBLE"),
+            "MENSAJE:",
+            str(getattr(e, "message", ""))[:300]
+        )
         print("GEMINI NO DISPONIBLE - INTENTANDO GROK")
 
         ai_fallbacks.add(
