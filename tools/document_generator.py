@@ -208,11 +208,17 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
             table_row = table.add_row()
             cells = table_row.cells
 
-            # Evitar dividir esta fila entre paginas.
-            row_properties = table_row._tr.get_or_add_trPr()
+            # Proteger filas cortas y permitir dividir las extensas.
+            row_text_length = max(
+                (len(str(value)) for value in row),
+                default=0
+            )
 
-            cant_split = OxmlElement("w:cantSplit")
-            row_properties.append(cant_split)
+            if row_text_length <= 500:
+                row_properties = table_row._tr.get_or_add_trPr()
+
+                cant_split = OxmlElement("w:cantSplit")
+                row_properties.append(cant_split)
 
             for index, value in enumerate(row[:len(headers)]):
                 cells[index].text = value

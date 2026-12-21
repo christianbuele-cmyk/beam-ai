@@ -388,6 +388,46 @@ def test_generate_word_table_rows_do_not_split(tmp_path):
 
         assert cant_split is not None
 
+def test_generate_word_long_table_rows_can_split(tmp_path):
+    title = "Tabla con fila extensa"
+
+    long_text = (
+        "Descripcion tecnica extensa que debe poder "
+        "dividirse entre paginas sin ocultar contenido. "
+    ) * 30
+
+    content = (
+        "## Inventario\n"
+        "\n"
+        "| Producto | Descripcion |\n"
+        "|---|---|\n"
+        f"| Servidor | {long_text} |"
+    )
+
+    file_path = generate_word(
+        title,
+        content,
+        str(tmp_path)
+    )
+
+    document = Document(file_path)
+
+    assert len(document.tables) == 1
+
+    table = document.tables[0]
+
+    assert len(table.rows) == 2
+    assert table.cell(1, 1).text == long_text.strip()
+
+    # La cabecera debe permanecer protegida.
+    header_properties = table.rows[0]._tr.get_or_add_trPr()
+
+    assert header_properties.find(qn("w:cantSplit")) is not None
+
+    # La fila extensa debe poder dividirse entre paginas.
+    data_properties = table.rows[1]._tr.get_or_add_trPr()
+
+    assert data_properties.find(qn("w:cantSplit")) is None
 
 def test_generate_word_table_header_repeats(tmp_path):
     title = "Tabla con cabecera repetible"
