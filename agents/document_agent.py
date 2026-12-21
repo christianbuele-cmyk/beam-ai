@@ -54,6 +54,10 @@ Solicitud del usuario:
 Instrucciones:
 - Escribe en el mismo idioma que utiliza el usuario.
 - Desarrolla el tema solicitado con información útil y ejemplos cuando corresponda.
+- Desarrolla cada apartado con profundidad proporcional a su importancia, aportando explicaciones concretas, contexto y ejemplos relevantes.
+- Evita repetir ideas, frases o párrafos para aumentar artificialmente la extensión del documento.
+- Cuando el contenido requiera referencias, incluye fuentes identificables y pertinentes; no inventes autores, publicaciones, enlaces ni citas.
+- Prioriza la precisión y la utilidad del contenido frente a la longitud; no añadas apartados ni información de relleno.
 - Respeta la estructura, extensión y apartados solicitados por el usuario.
 - Si el usuario no especifica una estructura, organiza el contenido de forma profesional.
 - En informes profesionales, tecnicos o ejecutivos, incluye un apartado ## Resumen ejecutivo cuando ayude a comprender rapidamente el objetivo, los hallazgos y las conclusiones principales.

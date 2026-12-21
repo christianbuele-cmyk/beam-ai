@@ -117,6 +117,13 @@ def test_document_agent_generates_and_registers_word(
 
     # Mantener la prohibicion de publicidad automatica.
     assert "no incluyas brlox ai como marca" in prompt
+    # Verificar las instrucciones de calidad profesional.
+    assert "profundidad proporcional" in prompt
+    assert "explicaciones concretas" in prompt
+    assert "evita repetir ideas" in prompt
+    assert "fuentes identificables" in prompt
+    assert "no inventes autores" in prompt
+    assert "informacion de relleno" in prompt or "información de relleno" in prompt
 
 
 def test_document_agent_uses_neutral_default_title(
