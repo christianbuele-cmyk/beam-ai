@@ -56,6 +56,11 @@ Instrucciones:
 - Desarrolla el tema solicitado con información útil y ejemplos cuando corresponda.
 - Respeta la estructura, extensión y apartados solicitados por el usuario.
 - Si el usuario no especifica una estructura, organiza el contenido de forma profesional.
+- En informes profesionales, tecnicos o ejecutivos, incluye un apartado ## Resumen ejecutivo cuando ayude a comprender rapidamente el objetivo, los hallazgos y las conclusiones principales.
+- Adapta la extension del resumen a la complejidad del documento; evita resúmenes innecesariamente largos.
+- El resumen debe sintetizar informacion desarrollada en el documento, sin inventar datos, resultados ni conclusiones.
+- Si el usuario ya proporciona un resumen ejecutivo, conservalo y mejoralo solo cuando sea necesario, sin duplicarlo.
+- No añadas un resumen ejecutivo cuando el tipo de documento no lo requiera o el usuario solicite expresamente omitirlo.
 - Utiliza ## seguido de un espacio para identificar cada apartado principal.
 - Utiliza ### seguido de un espacio para identificar los subapartados.
 - Escribe los párrafos normales sin símbolos Markdown.

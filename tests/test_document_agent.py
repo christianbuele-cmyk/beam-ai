@@ -38,15 +38,22 @@ def test_document_agent_generates_and_registers_word(
 
         connection.commit()
 
-    # Simular la respuesta de la IA.
-    monkeypatch.setattr(
-        document_agent_module,
-        "ask_llm",
-        lambda *args, **kwargs: (
+    # Capturar las instrucciones enviadas a la IA.
+    captured_prompts = []
+
+    def fake_ask_llm(prompt, **kwargs):
+        captured_prompts.append(prompt)
+
+        return (
             "TITULO_DOCUMENTO: Informe de prueba\n"
             "## Resumen\n"
             "Contenido de prueba."
         )
+
+    monkeypatch.setattr(
+        document_agent_module,
+        "ask_llm",
+        fake_ask_llm
     )
 
     # Simular la generacion del archivo Word.
@@ -97,6 +104,19 @@ def test_document_agent_generates_and_registers_word(
     assert row[0] == "usuario@example.com"
     assert row[1] == "conversacion_001"
     assert row[2] == 1
+    # Verificar las instrucciones del resumen ejecutivo adaptable.
+    assert len(captured_prompts) == 1
+
+    prompt = captured_prompts[0].lower()
+
+    assert "resumen ejecutivo" in prompt
+    assert "cuando ayude" in prompt
+    assert "sin inventar" in prompt
+    assert "sin duplicarlo" in prompt
+    assert "omitirlo" in prompt
+
+    # Mantener la prohibicion de publicidad automatica.
+    assert "no incluyas brlox ai como marca" in prompt
 
 
 def test_document_agent_uses_neutral_default_title(
