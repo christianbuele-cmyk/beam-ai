@@ -196,8 +196,10 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
             shading.set(qn("w:fill"), "DCEAF7")
             cell_properties.append(shading)
 
-            # Texto en negrita y azul oscuro.
+            # Texto alineado a la izquierda, en negrita y azul oscuro.
             for paragraph in cell.paragraphs:
+                paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+
                 for run in paragraph.runs:
                     run.bold = True
                     run.font.color.rgb = RGBColor(35, 55, 85)
@@ -222,6 +224,9 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
 
             for index, value in enumerate(row[:len(headers)]):
                 cells[index].text = value
+
+                for paragraph in cells[index].paragraphs:
+                    paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
 
     section_headings = {
         "introducción",
