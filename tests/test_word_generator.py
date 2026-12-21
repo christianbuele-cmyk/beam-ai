@@ -549,3 +549,51 @@ def test_generate_word_has_professional_footer(tmp_path):
     )
 
     assert title not in first_footer_text
+
+
+def test_generate_word_converts_markdown_lists(tmp_path):
+    title = "Documento con listas"
+
+    content = (
+        "## Recomendaciones\n"
+        "\n"
+        "- Revisar el inventario\n"
+        "- Validar los codigos\n"
+        "\n"
+        "## Procedimiento\n"
+        "\n"
+        "1. Preparar el equipo\n"
+        "2. Ejecutar la comprobacion\n"
+        "3. Registrar los resultados"
+    )
+
+    file_path = generate_word(
+        title,
+        content,
+        str(tmp_path)
+    )
+
+    document = Document(file_path)
+
+    bullet_items = [
+        paragraph.text
+        for paragraph in document.paragraphs
+        if paragraph.style.name == "List Bullet"
+    ]
+
+    numbered_items = [
+        paragraph.text
+        for paragraph in document.paragraphs
+        if paragraph.style.name == "List Number"
+    ]
+
+    assert bullet_items == [
+        "Revisar el inventario",
+        "Validar los codigos"
+    ]
+
+    assert numbered_items == [
+        "Preparar el equipo",
+        "Ejecutar la comprobacion",
+        "Registrar los resultados"
+    ]

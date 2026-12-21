@@ -292,13 +292,27 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
             document.add_heading(heading_text, level=heading_level)
             continue
 
-        numbered_heading = re.match(r"^\d+[.)]\s+(.+)$", text)
+        # Listas con viñetas Markdown.
+        bullet_item = re.match(r"^[-*+]\s+(.+)$", text)
 
-        if numbered_heading and len(text) <= 120:
+        if bullet_item:
             flush_paragraph()
-            document.add_heading(text, level=2)
+            document.add_paragraph(
+                bullet_item.group(1).strip(),
+                style="List Bullet"
+            )
             continue
 
+        # Listas numeradas Markdown.
+        numbered_item = re.match(r"^\d+[.)]\s+(.+)$", text)
+
+        if numbered_item:
+            flush_paragraph()
+            document.add_paragraph(
+                numbered_item.group(1).strip(),
+                style="List Number"
+            )
+            continue
         if text.rstrip(":").lower() in section_headings:
             flush_paragraph()
             document.add_heading(text.rstrip(":"), level=2)

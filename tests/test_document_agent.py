@@ -125,6 +125,12 @@ def test_document_agent_generates_and_registers_word(
     assert "no inventes autores" in prompt
     assert "informacion de relleno" in prompt or "información de relleno" in prompt
 
+    # Verificar las instrucciones de listas Markdown.
+    assert "listas markdown con guion" in prompt
+    assert "listas markdown numeradas" in prompt
+    assert "titulos y subapartados con ## o ###" in prompt
+    assert "reserva ese formato" in prompt
+
 
 def test_document_agent_uses_neutral_default_title(
     isolated_database,

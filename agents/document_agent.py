@@ -67,6 +67,10 @@ Instrucciones:
 - No añadas un resumen ejecutivo cuando el tipo de documento no lo requiera o el usuario solicite expresamente omitirlo.
 - Utiliza ## seguido de un espacio para identificar cada apartado principal.
 - Utiliza ### seguido de un espacio para identificar los subapartados.
+- Utiliza listas Markdown con guion (- Elemento) para enumeraciones sin orden obligatorio.
+- Utiliza listas Markdown numeradas (1. Elemento, 2. Elemento) para procedimientos y secuencias ordenadas.
+- Escribe siempre los titulos y subapartados con ## o ###, aunque formen parte de una estructura numerada.
+- No utilices numeracion manual al inicio de los titulos; reserva ese formato para los elementos de listas numeradas.
 - Escribe los párrafos normales sin símbolos Markdown.
 - Antes del contenido, escribe una línea con el formato TITULO_DOCUMENTO: seguida de un título breve, profesional y adecuado al tema solicitado.
 - Escribe el título en el idioma solicitado por el usuario.
