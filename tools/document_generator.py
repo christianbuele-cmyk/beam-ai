@@ -17,7 +17,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 
-def generate_word(title: str, content: str, output_dir: str) -> str:
+def generate_word(
+    title: str,
+    content: str,
+    output_dir: str,
+    images: dict | None = None
+) -> str:
     """
     Genera un documento Word y devuelve su ruta.
     """
@@ -282,6 +287,29 @@ def generate_word(title: str, content: str, output_dir: str) -> str:
         if not text:
             flush_paragraph()
             continue
+
+        # Insertar imagenes en la posicion indicada.
+        image_match = re.fullmatch(r"\[IMAGEN:\s*([^\]]+)\]", text)
+
+        if image_match and images:
+            image_id = image_match.group(1).strip()
+            image_path = images.get(image_id)
+
+            if image_path and Path(image_path).is_file():
+                flush_paragraph()
+
+                section = document.sections[0]
+                available_width = (
+                    section.page_width
+                    - section.left_margin
+                    - section.right_margin
+                )
+
+                document.add_picture(
+                    str(image_path),
+                    width=available_width
+                )
+                continue
 
         markdown_heading = re.match(r"^(#{1,3})\s+(.+)$", text)
 

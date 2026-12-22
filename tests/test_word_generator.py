@@ -597,3 +597,60 @@ def test_generate_word_converts_markdown_lists(tmp_path):
         "Ejecutar la comprobacion",
         "Registrar los resultados"
     ]
+
+
+def test_generate_word_inserts_image_at_placeholder(tmp_path):
+    from tools.document_generator import generate_chart
+
+    # Crear un grafico de prueba con datos sinteticos.
+    image_path = generate_chart(
+        "Grafico de prueba",
+        ["A", "B", "C"],
+        [10, 20, 15],
+        str(tmp_path)
+    )
+
+    title = "Informe con grafico"
+
+    content = (
+        "## Resultados\n"
+        "El siguiente grafico muestra los datos.\n"
+        "\n"
+        "[IMAGEN: grafico_resultados]\n"
+        "\n"
+        "## Conclusiones\n"
+        "El grafico se ha incorporado correctamente."
+    )
+
+    file_path = generate_word(
+        title,
+        content,
+        str(tmp_path),
+        images={
+            "grafico_resultados": image_path
+        }
+    )
+
+    document = Document(file_path)
+
+    # Debe existir una imagen real en el documento.
+    assert len(document.inline_shapes) == 1
+
+    # La imagen no debe superar el ancho disponible.
+    section = document.sections[0]
+
+    available_width = (
+        section.page_width
+        - section.left_margin
+        - section.right_margin
+    )
+
+    assert document.inline_shapes[0].width <= available_width
+
+    # El marcador no debe aparecer como texto.
+    paragraphs = [
+        paragraph.text
+        for paragraph in document.paragraphs
+    ]
+
+    assert "[IMAGEN: grafico_resultados]" not in paragraphs
