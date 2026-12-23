@@ -16,7 +16,8 @@ from database import get_db_connection
 def migrate_generated_files():
     """
     Comprueba si conversation_id existe en generated_files.
-    No modifica la base de datos.
+    Si falta, agrega la columna conservando los registros existentes.
+    No modifica el esquema cuando la columna ya existe.
     """
 
     with get_db_connection() as connection:
