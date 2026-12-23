@@ -234,12 +234,27 @@ Instrucciones:
                     image_id: chart_path
                 }
 
-                # Insertar el grafico despues de la tabla.
-                content = (
-                    content
-                    + "\n\n"
-                    + f"[IMAGEN: {image_id}]"
-                )
+                # Insertar el grafico despues de la primera tabla Markdown.
+                content_lines = content.splitlines()
+                insert_at = None
+
+                for index, line in enumerate(content_lines):
+                    if line.strip().startswith("|") and line.strip().endswith("|"):
+                        if (
+                            index + 1 == len(content_lines)
+                            or not content_lines[index + 1].strip().startswith("|")
+                        ):
+                            insert_at = index + 1
+                            break
+
+                if insert_at is not None:
+                    content_lines.insert(
+                        insert_at,
+                        f"[IMAGEN: {image_id}]"
+                    )
+                    content = "\n".join(content_lines)
+                else:
+                    content += f"\n\n[IMAGEN: {image_id}]"
 
         if images:
             file_path = generate_word(

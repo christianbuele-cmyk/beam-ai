@@ -477,3 +477,38 @@ def test_document_agent_creates_real_word_with_chart(
 
     assert "Resultados" in paragraphs
     assert "Conclusiones" in paragraphs
+
+    # Comprobar que el grafico aparece despues de la tabla.
+    from docx.oxml.ns import qn
+
+    body_elements = list(document.element.body)
+
+    table_positions = [
+        index
+        for index, element in enumerate(body_elements)
+        if element.tag == qn("w:tbl")
+    ]
+
+    image_positions = [
+        index
+        for index, element in enumerate(body_elements)
+        if element.tag == qn("w:p")
+        and element.xpath(".//w:drawing")
+    ]
+
+    conclusion_positions = [
+        index
+        for index, element in enumerate(body_elements)
+        if element.tag == qn("w:p")
+        and "Conclusiones" in "".join(element.itertext())
+    ]
+
+    assert len(table_positions) == 1
+    assert len(image_positions) == 1
+    assert len(conclusion_positions) == 1
+
+    assert (
+        table_positions[0]
+        < image_positions[0]
+        < conclusion_positions[0]
+    )
