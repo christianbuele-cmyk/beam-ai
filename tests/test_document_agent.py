@@ -512,3 +512,86 @@ def test_document_agent_creates_real_word_with_chart(
         < image_positions[0]
         < conclusion_positions[0]
     )
+
+
+def test_document_agent_places_chart_after_correct_table(
+    tmp_path,
+    monkeypatch
+):
+    from pathlib import Path
+    from docx import Document
+    from docx.oxml.ns import qn
+
+    content = (
+        "TITULO_DOCUMENTO: Informe con varias tablas\n"
+        "## Inventario\n"
+        "| Producto | Codigo |\n"
+        "|---|---|\n"
+        "| Teclado | 1001 |\n"
+        "| Raton | 1002 |\n"
+        "\n"
+        "## Resultados\n"
+        "| Categoria | Valor |\n"
+        "|---|---|\n"
+        "| A | 10 |\n"
+        "| B | 20 |\n"
+        "| C | 15 |\n"
+        "\n"
+        "## Conclusiones\n"
+        "La categoria B tiene el valor mas alto."
+    )
+
+    monkeypatch.setattr(
+        document_agent_module,
+        "ask_llm",
+        lambda *args, **kwargs: content
+    )
+
+    monkeypatch.setattr(
+        document_agent_module,
+        "save_generated_file",
+        lambda **kwargs: "archivo_prueba"
+    )
+
+    agent = DocumentAgent()
+    agent.output_dir = tmp_path
+
+    result = agent.process(
+        message="Genera un informe con grafico de barras",
+        account_email="usuario@example.com",
+        conversation_id="prueba_varias_tablas"
+    )
+
+    assert result["file"] is not None
+
+    word_files = list(Path(tmp_path).glob("*.docx"))
+    assert len(word_files) == 1
+
+    document = Document(word_files[0])
+
+    assert len(document.tables) == 2
+    assert len(document.inline_shapes) == 1
+
+    body_elements = list(document.element.body)
+
+    table_positions = [
+        index
+        for index, element in enumerate(body_elements)
+        if element.tag == qn("w:tbl")
+    ]
+
+    image_positions = [
+        index
+        for index, element in enumerate(body_elements)
+        if element.tag == qn("w:p")
+        and element.xpath(".//w:drawing")
+    ]
+
+    assert len(table_positions) == 2
+    assert len(image_positions) == 1
+
+    assert (
+        table_positions[0]
+        < table_positions[1]
+        < image_positions[0]
+    )

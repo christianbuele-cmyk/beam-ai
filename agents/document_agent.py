@@ -95,7 +95,8 @@ def extract_chart_data_from_markdown(content: str):
             values.append(value)
 
         if len(labels) >= 2 and len(set(labels)) == len(labels):
-            return labels, values
+            return labels, values, index
+
 
     return None
 
@@ -219,7 +220,7 @@ Instrucciones:
             chart_data = extract_chart_data_from_markdown(content)
 
             if chart_data is not None:
-                labels, values = chart_data
+                labels, values, table_start_index = chart_data
 
                 chart_path = generate_chart(
                     "Comparacion de resultados",
@@ -234,28 +235,23 @@ Instrucciones:
                     image_id: chart_path
                 }
 
-                # Insertar el grafico despues de la primera tabla Markdown.
+                # Insertar el grafico despues de la tabla seleccionada.
                 content_lines = content.splitlines()
-                insert_at = None
+                insert_at = table_start_index + 2
 
-                for index, line in enumerate(content_lines):
-                    if line.strip().startswith("|") and line.strip().endswith("|"):
-                        if (
-                            index + 1 == len(content_lines)
-                            or not content_lines[index + 1].strip().startswith("|")
-                        ):
-                            insert_at = index + 1
-                            break
+                while (
+                    insert_at < len(content_lines)
+                    and content_lines[insert_at].strip().startswith("|")
+                    and content_lines[insert_at].strip().endswith("|")
+                ):
+                    insert_at += 1
 
-                if insert_at is not None:
-                    content_lines.insert(
-                        insert_at,
-                        f"[IMAGEN: {image_id}]"
-                    )
-                    content = "\n".join(content_lines)
-                else:
-                    content += f"\n\n[IMAGEN: {image_id}]"
+                content_lines.insert(
+                    insert_at,
+                    f"[IMAGEN: {image_id}]"
+                )
 
+                content = "\n".join(content_lines)
         if images:
             file_path = generate_word(
                 title,
