@@ -114,8 +114,8 @@ def generate_word(
 
     document.add_page_break()
 
-    # Mantener el titulo principal dentro del documento.
-    document.add_heading(title, level=1)
+    # El titulo principal ya aparece en la portada.
+    # Evitar repetirlo al comenzar el contenido.
 
     # Conservar la estructura de parrafos y apartados.
     lines = content.splitlines()

@@ -160,7 +160,9 @@ Instrucciones:
 - Escribe los párrafos normales sin símbolos Markdown.
 - Antes del contenido, escribe una línea con el formato TITULO_DOCUMENTO: seguida de un título breve, profesional y adecuado al tema solicitado.
 - Escribe el título en el idioma solicitado por el usuario.
-- Después del título, comienza el contenido con los apartados correspondientes.
+- La portada del documento se genera automáticamente y no debes redactarla dentro del contenido.
+- No incluyas apartados titulados "Portada" ni "Cubierta", salvo que el usuario solicite expresamente contenido sobre esos conceptos.
+- Después del título, comienza directamente con el primer apartado real del documento.
 - No repitas el título principal dentro del contenido.
 - No copies literalmente la solicitud.
 - No incluyas instrucciones internas ni explicaciones sobre el proceso.

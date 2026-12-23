@@ -58,7 +58,8 @@ def test_generate_word_creates_valid_docx(tmp_path):
         if paragraph.text.strip()
     }
 
-    assert headings[title] == "Heading 1"
+    assert paragraphs.count(title) == 1
+    assert headings[title] == "Normal"
     assert headings["Resumen ejecutivo"] == "Heading 2"
     assert headings["Objetivos"] == "Heading 3"
     assert headings["Conclusiones"] == "Heading 2"
@@ -73,11 +74,12 @@ def test_generate_word_creates_valid_docx(tmp_path):
         for paragraph in document.paragraphs
     )
 
-    # El titulo debe conservarse tambien en el cuerpo.
+    # El titulo debe aparecer una sola vez, en la portada.
     assert sum(
         paragraph.text == title
         for paragraph in document.paragraphs
-    ) == 2
+    ) == 1
+
 
     # Comprobar que existe un salto de pagina.
     page_breaks = document.element.body.xpath(
