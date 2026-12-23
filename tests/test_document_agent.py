@@ -595,3 +595,66 @@ def test_document_agent_places_chart_after_correct_table(
         < table_positions[1]
         < image_positions[0]
     )
+
+
+def test_document_agent_does_not_generate_unrequested_chart(
+    tmp_path,
+    monkeypatch
+):
+    from pathlib import Path
+    from docx import Document
+
+    content = (
+        "TITULO_DOCUMENTO: Informe sin graficos\n"
+        "## Resultados\n"
+        "| Categoria | Valor |\n"
+        "|---|---|\n"
+        "| A | 10 |\n"
+        "| B | 20 |\n"
+        "| C | 15 |\n"
+        "\n"
+        "## Conclusiones\n"
+        "La categoria B tiene el valor mas alto."
+    )
+
+    monkeypatch.setattr(
+        document_agent_module,
+        "ask_llm",
+        lambda *args, **kwargs: content
+    )
+
+    # Si se intenta generar un grafico, la prueba debe fallar.
+    def forbidden_generate_chart(*args, **kwargs):
+        raise AssertionError("No debe generarse un grafico")
+
+    monkeypatch.setattr(
+        document_agent_module,
+        "generate_chart",
+        forbidden_generate_chart
+    )
+
+    # Evitar registrar archivos en la base de datos.
+    monkeypatch.setattr(
+        document_agent_module,
+        "save_generated_file",
+        lambda **kwargs: "archivo_prueba"
+    )
+
+    agent = DocumentAgent()
+    agent.output_dir = tmp_path
+
+    result = agent.process(
+        message="Genera un informe Word con esta tabla de resultados",
+        account_email="usuario@example.com",
+        conversation_id="sin_grafico"
+    )
+
+    assert result["file"] is not None
+
+    word_files = list(Path(tmp_path).glob("*.docx"))
+    assert len(word_files) == 1
+
+    document = Document(word_files[0])
+
+    assert len(document.tables) == 1
+    assert len(document.inline_shapes) == 0
