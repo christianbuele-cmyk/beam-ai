@@ -405,3 +405,75 @@ def test_document_agent_generates_chart_from_valid_data(
     assert len(generated_charts) == 1
     assert generated_charts[0]["labels"] == ["A", "B", "C"]
     assert generated_charts[0]["values"] == [10, 20, 15]
+
+
+def test_document_agent_creates_real_word_with_chart(
+    tmp_path,
+    monkeypatch
+):
+    from pathlib import Path
+    from docx import Document
+
+    # Simular unicamente la respuesta de la IA.
+    content = (
+        "TITULO_DOCUMENTO: Informe con grafico real\n"
+        "## Resultados\n"
+        "Comparacion de categorias.\n"
+        "| Categoria | Valor |\n"
+        "|---|---|\n"
+        "| A | 10 |\n"
+        "| B | 20 |\n"
+        "| C | 15 |\n"
+        "\n"
+        "## Conclusiones\n"
+        "La categoria B presenta el valor mas alto."
+    )
+
+    monkeypatch.setattr(
+        document_agent_module,
+        "ask_llm",
+        lambda *args, **kwargs: content
+    )
+
+    # Evitar el registro en la base de datos.
+    monkeypatch.setattr(
+        document_agent_module,
+        "save_generated_file",
+        lambda **kwargs: "archivo_prueba"
+    )
+
+    agent = DocumentAgent()
+    agent.output_dir = tmp_path
+
+    result = agent.process(
+        message=(
+            "Genera un informe con un grafico de barras "
+            "utilizando A=10, B=20 y C=15"
+        ),
+        account_email="usuario@example.com",
+        conversation_id="integracion_grafico_real"
+    )
+
+    assert result["file"] is not None
+
+    # Localizar el DOCX generado realmente.
+    word_files = list(Path(tmp_path).glob("*.docx"))
+
+    assert len(word_files) == 1
+
+    document = Document(word_files[0])
+
+    # El Word debe contener un grafico real.
+    assert len(document.inline_shapes) == 1
+
+    # Conservar la tabla original.
+    assert len(document.tables) == 1
+
+    # Conservar los apartados.
+    paragraphs = [
+        paragraph.text
+        for paragraph in document.paragraphs
+    ]
+
+    assert "Resultados" in paragraphs
+    assert "Conclusiones" in paragraphs
