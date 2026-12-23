@@ -80,6 +80,7 @@ def test_document_agent_generates_and_registers_word(
         conversation_id="conversacion_001"
     )
 
+
     # Comprobar la respuesta del agente.
     assert result["file"] is not None
 
@@ -313,3 +314,94 @@ def test_document_agent_real_word_integration(
         paragraph.strip() == "BRLOX AI"
         for paragraph in paragraphs
     )
+
+
+def test_document_agent_generates_chart_from_valid_data(
+    isolated_database,
+    tmp_path,
+    monkeypatch
+):
+    # Simular contenido con datos numericos explicitos.
+    content = (
+        "TITULO_DOCUMENTO: Informe de resultados\n"
+        "## Resultados\n"
+        "Los datos proporcionados son:\n"
+        "| Categoria | Valor |\n"
+        "|---|---|\n"
+        "| A | 10 |\n"
+        "| B | 20 |\n"
+        "| C | 15 |\n"
+        "\n"
+        "## Conclusiones\n"
+        "La categoria B presenta el valor mas alto."
+    )
+
+    monkeypatch.setattr(
+        document_agent_module,
+        "ask_llm",
+        lambda *args, **kwargs: content
+    )
+
+    # Registrar si se solicita generar un grafico.
+    generated_charts = []
+
+    def fake_generate_chart(title, labels, values, output_dir):
+        generated_charts.append({
+            "title": title,
+            "labels": labels,
+            "values": values
+        })
+
+        image_path = tmp_path / "grafico.png"
+        image_path.write_bytes(b"grafico_simulado")
+
+        return str(image_path)
+
+    monkeypatch.setattr(
+        document_agent_module,
+        "generate_chart",
+        fake_generate_chart
+    )
+
+    # Comprobar que se solicita un grafico con datos validos.
+    agent = DocumentAgent()
+    agent.output_dir = tmp_path
+
+    # Capturar la llamada al generador Word sin guardar en SQLite.
+    def fake_generate_word(title, content, output_dir, images=None):
+        assert title == "Informe de resultados"
+        assert images is not None
+        assert len(images) == 1
+
+        file_path = tmp_path / "informe.docx"
+        file_path.write_bytes(b"documento_simulado")
+
+        return str(file_path)
+
+    monkeypatch.setattr(
+        document_agent_module,
+        "generate_word",
+        fake_generate_word
+    )
+
+    # Evitar el registro real durante esta prueba.
+    monkeypatch.setattr(
+        document_agent_module,
+        "save_generated_file",
+        lambda **kwargs: "archivo_prueba"
+    )
+
+    result = agent.process(
+        message=(
+            "Genera un informe con un grafico de barras "
+            "utilizando los datos A=10, B=20 y C=15"
+        ),
+        account_email="usuario@example.com",
+        conversation_id="prueba_graficos"
+    )
+
+    assert result["file"] is not None
+
+    assert len(generated_charts) == 1
+    assert generated_charts[0]["labels"] == ["A", "B", "C"]
+    assert generated_charts[0]["values"] == [10, 20, 15]

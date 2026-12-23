@@ -13,6 +13,91 @@ from tools.document_generator import (
 from memory.generated_file_store import save_generated_file
 from agents.llm_agent import ask_llm
 
+def extract_chart_data_from_markdown(content: str):
+    """
+    Extrae categorias y valores numericos de una tabla Markdown.
+    Devuelve None cuando no encuentra datos validos.
+    """
+    import math
+    import re
+
+    lines = content.splitlines()
+
+    for index in range(len(lines) - 3):
+        header = lines[index].strip()
+        separator = lines[index + 1].strip()
+
+        if not (
+            header.startswith("|")
+            and header.endswith("|")
+            and separator.startswith("|")
+            and separator.endswith("|")
+        ):
+            continue
+
+        headers = [cell.strip() for cell in header.strip("|").split("|")]
+        separators = [
+            cell.strip()
+            for cell in separator.strip("|").split("|")
+        ]
+
+        if len(headers) != 2 or len(separators) != 2:
+            continue
+
+        # Evitar representar identificadores como cantidades.
+        identifier_headers = {
+            "codigo", "código", "code",
+            "identificador", "identifier", "identifiant",
+            "id", "referencia", "référence", "reference",
+            "numero de serie", "número de serie",
+            "serial number", "numéro de série"
+        }
+
+        value_header = headers[1].strip().lower()
+
+        if value_header in identifier_headers:
+            continue
+
+        if not all(
+            re.fullmatch(r":?-{3,}:?", cell)
+            for cell in separators
+        ):
+            continue
+
+        labels = []
+        values = []
+
+        for line in lines[index + 2:]:
+            text = line.strip()
+
+            if not (text.startswith("|") and text.endswith("|")):
+                break
+
+            cells = [cell.strip() for cell in text.strip("|").split("|")]
+
+            if len(cells) != 2:
+                break
+
+            label, raw_value = cells
+
+            if not label or not raw_value:
+                break
+
+            try:
+                value = float(raw_value)
+            except ValueError:
+                break
+
+            if not math.isfinite(value):
+                break
+
+            labels.append(label)
+            values.append(value)
+
+        if len(labels) >= 2 and len(set(labels)) == len(labels):
+            return labels, values
+
+    return None
 
 class DocumentAgent:
     """
@@ -117,11 +202,58 @@ Instrucciones:
                 if 5 <= len(candidate_title) <= 120:
                     title = candidate_title
                     content = "\n".join(lines[1:]).strip()
-        file_path = generate_word(
-            title,
-            content,
-            str(self.output_dir)
+        # Generar un grafico cuando el usuario lo solicite
+        # y existan datos numericos validos.
+        images = None
+
+        chart_requested = any(
+            term in message.lower()
+            for term in (
+                "grafico", "gráfico",
+                "chart", "graph",
+                "graphique", "diagramme"
+            )
         )
+
+        if chart_requested:
+            chart_data = extract_chart_data_from_markdown(content)
+
+            if chart_data is not None:
+                labels, values = chart_data
+
+                chart_path = generate_chart(
+                    "Comparacion de resultados",
+                    labels,
+                    values,
+                    str(self.output_dir)
+                )
+
+                image_id = "grafico_resultados"
+
+                images = {
+                    image_id: chart_path
+                }
+
+                # Insertar el grafico despues de la tabla.
+                content = (
+                    content
+                    + "\n\n"
+                    + f"[IMAGEN: {image_id}]"
+                )
+
+        if images:
+            file_path = generate_word(
+                title,
+                content,
+                str(self.output_dir),
+                images=images
+            )
+        else:
+            file_path = generate_word(
+                title,
+                content,
+                str(self.output_dir)
+            )
 
         file_id = save_generated_file(
             account_email=account_email,
