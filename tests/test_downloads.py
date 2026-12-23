@@ -471,3 +471,87 @@ def test_download_outside_allowed_directory_returns_404(
 
     # El archivo externo debe quedar bloqueado.
     assert response.status_code == 404
+
+
+def test_owner_can_download_real_word(
+    isolated_database,
+    tmp_path,
+    monkeypatch
+):
+    import importlib
+    import secrets
+    import sys
+    from io import BytesIO
+
+    from fastapi.testclient import TestClient
+    from docx import Document
+
+    from tools.document_generator import generate_word
+
+    # Evitar reutilizar una aplicacion importada anteriormente.
+    assert "app" not in sys.modules
+
+    # Importar FastAPI con SQLite temporal.
+    brlox_app = importlib.import_module("app")
+
+    from auth.session_store import create_auth_session
+    from memory.generated_file_store import save_generated_file
+
+    # Crear un directorio temporal autorizado.
+    test_files_dir = tmp_path / "generated_files"
+    test_files_dir.mkdir()
+
+    monkeypatch.setattr(
+        brlox_app,
+        "GENERATED_FILES_DIR",
+        test_files_dir
+    )
+
+    # Generar un documento Word real.
+    file_path = generate_word(
+        "Informe de descarga",
+        "## Resumen ejecutivo\nDocumento de prueba.",
+        str(test_files_dir)
+    )
+
+    # Registrar el documento para su propietario.
+    file_id = save_generated_file(
+        account_email="usuario_a@example.com",
+        file_name="informe_descarga.docx",
+        file_path=str(file_path),
+        file_type="docx"
+    )
+
+    # Crear una sesion autenticada.
+    session_id = secrets.token_urlsafe(32)
+
+    auth_token = create_auth_session(
+        account_email="usuario_a@example.com",
+        session_id=session_id
+    )
+
+    # Descargar el DOCX mediante FastAPI.
+    with TestClient(brlox_app.app) as client:
+        client.cookies.set(
+            "beam_session",
+            f"auth:{auth_token}"
+        )
+
+        response = client.get(
+            f"/files/download/{file_id}"
+        )
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+
+    # Comprobar que los bytes descargados son un Word valido.
+    document = Document(BytesIO(response.content))
+
+    paragraphs = [
+        paragraph.text
+        for paragraph in document.paragraphs
+    ]
+
+    assert "Informe de descarga" in paragraphs
+    assert "Resumen ejecutivo" in paragraphs
+    assert "Documento de prueba." in paragraphs
