@@ -173,8 +173,10 @@ def test_english_word_request():
     router.document_agent.process.assert_called_once_with(
         user_message,
         "test@example.com",
-        conversation_id=""
+        conversation_id="",
+        session_key="test_session"
     )
+
     router.assistant.process.assert_not_called()
 
     assert result["file"]["name"] == "document.docx"
@@ -206,8 +208,10 @@ def test_french_word_request():
     router.document_agent.process.assert_called_once_with(
         user_message,
         "test@example.com",
-        conversation_id=""
+        conversation_id="",
+        session_key="test_session"
     )
+
     router.assistant.process.assert_not_called()
 
     assert result["file"]["name"] == "document.docx"
@@ -540,3 +544,222 @@ def test_word_recovery_empty_conversation(monkeypatch):
     # Debe informar de que no hay documentos.
     assert result["file"] is None
     assert "No he encontrado documentos Word" in result["assistant"]
+
+
+def test_pending_document_answer_uses_document_agent(monkeypatch):
+    import agents.router as router_module
+
+    router = Router.__new__(Router)
+
+    router.document_agent = Mock()
+    router.assistant = Mock()
+    router.reminder = Mock()
+    router.web_agent = Mock()
+    router.calculator = Mock()
+
+    session_key = "a" * 64
+    account_email = "sofia@example.com"
+    conversation_id = "conversation_001"
+    user_answer = "Sobre inteligencia artificial aplicada a la banca"
+
+    # Simular una solicitud documental pendiente.
+    def fake_get_pending_document(
+        received_session_key,
+        received_account_email,
+        received_conversation_id,
+    ):
+        assert received_session_key == session_key
+        assert received_account_email == account_email
+        assert received_conversation_id == conversation_id
+
+        return {
+            "session_key": session_key,
+            "account_email": account_email,
+            "conversation_id": conversation_id,
+            "original_message": "Créame un documento Word",
+        }
+
+    monkeypatch.setattr(
+        router_module,
+        "get_pending_document",
+        fake_get_pending_document,
+    )
+
+    router.document_agent.process.return_value = {
+        "assistant": "Documento generado",
+        "file": {"name": "documento.docx"},
+    }
+
+    result = router.process(
+        message=user_answer,
+        session_key=session_key,
+        account_email=account_email,
+        conversation_id=conversation_id,
+        user_message=user_answer,
+    )
+
+    # La respuesta debe llegar al agente documental.
+    router.document_agent.process.assert_called_once_with(
+        user_answer,
+        account_email,
+        conversation_id=conversation_id,
+        session_key=session_key,
+    )
+
+    # No debe intervenir el asistente conversacional.
+    router.assistant.process.assert_not_called()
+
+    # No debe procesarse como recordatorio.
+    router.reminder.process.assert_not_called()
+
+    assert result["assistant"] == "Documento generado"
+    assert result["file"]["name"] == "documento.docx"
+
+
+def test_pending_document_isolated_by_account_and_conversation(
+    isolated_database,
+):
+    import sqlite3
+
+    from memory.pending_document_store import (
+        save_pending_document,
+        get_pending_document,
+    )
+
+    session_key = "c" * 64
+    account_email = "sofia@example.com"
+    conversation_id = "conversation_001"
+
+    # Crear la tabla exclusivamente en SQLite temporal.
+    with sqlite3.connect(isolated_database) as connection:
+        connection.execute(
+            """
+            CREATE TABLE pending_document_clarifications (
+                session_key TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                conversation_id TEXT NOT NULL,
+                original_message TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                expires_at INTEGER NOT NULL
+            )
+            """
+        )
+
+    save_pending_document(
+        session_key,
+        account_email,
+        conversation_id,
+        "Créame un documento Word",
+    )
+
+    # La cuenta y conversación originales pueden recuperarla.
+    assert get_pending_document(
+        session_key,
+        account_email,
+        conversation_id,
+    ) is not None
+
+    # Otra cuenta no puede recuperarla.
+    assert get_pending_document(
+        session_key,
+        "otra@example.com",
+        conversation_id,
+    ) is None
+
+    # Otra conversación tampoco puede recuperarla.
+    assert get_pending_document(
+        session_key,
+        account_email,
+        "conversation_002",
+    ) is None
+
+
+def test_no_pending_document_uses_normal_assistant(monkeypatch):
+    import agents.router as router_module
+
+    router = Router.__new__(Router)
+
+    router.document_agent = Mock()
+    router.assistant = Mock()
+    router.reminder = Mock()
+    router.web_agent = Mock()
+    router.calculator = Mock()
+
+    session_key = "d" * 64
+    account_email = "sofia@example.com"
+    conversation_id = "conversation_002"
+    user_message = "¿Qué ventajas tiene la inteligencia artificial?"
+
+    # Simular que no existe ninguna solicitud documental pendiente.
+    pending_mock = Mock(return_value=None)
+
+    monkeypatch.setattr(
+        router_module,
+        "get_pending_document",
+        pending_mock,
+    )
+
+    router.reminder.has_pending_clarification.return_value = False
+    router.assistant.process.return_value = "La IA tiene muchas ventajas."
+
+    result = router.process(
+        message=user_message,
+        session_key=session_key,
+        account_email=account_email,
+        conversation_id=conversation_id,
+        user_message=user_message,
+    )
+
+    # Comprobar que se consulta la sesión correcta.
+    pending_mock.assert_called_once_with(
+        session_key,
+        account_email,
+        conversation_id,
+    )
+
+    # No debe generarse ningún documento.
+    router.document_agent.process.assert_not_called()
+
+    # Debe continuar hacia el asistente conversacional.
+    router.assistant.process.assert_called_once()
+
+    assert result == "La IA tiene muchas ventajas."
+
+
+def test_pending_reminder_still_uses_reminder_agent(monkeypatch):
+    import agents.router as router_module
+
+    router = Router.__new__(Router)
+
+    router.document_agent = Mock()
+    router.assistant = Mock()
+    router.reminder = Mock()
+    router.web_agent = Mock()
+    router.calculator = Mock()
+
+    session_key = "e" * 64
+    account_email = "sofia@example.com"
+    conversation_id = "conversation_reminder"
+    user_message = "Mañana a las nueve"
+
+    # No existe una aclaración documental pendiente.
+    monkeypatch.setattr(
+        router_module,
+        "get_pending_document",
+        Mock(return_value=None),
+    )
+
+    # Sí existe una aclaración de recordatorio pendiente.
+    router.reminder.has_pending_clarification.return_value = True
+    router.reminder.process.return_value = "Recordatorio creado."
+
+    result = router.process(
+        message=user_message,
+        session_key=session_key,
+        account_email=account_email,
+        conversation_id=conversation_id,
+        user_message=user_message,
+    )
+
+    # El recordatorio debe procesarse normalmente.
+    router.reminder.process.assert_called_once
