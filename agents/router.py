@@ -7,6 +7,7 @@ from agents.web_agent import WebAgent
 from agents.reminder import ReminderAgent
 from agents.document_agent import DocumentAgent
 from memory.generated_file_store import get_latest_generated_file
+from memory.pending_document_store import get_pending_document
 
 class Router:
 
@@ -115,12 +116,30 @@ class Router:
                 }
             }
 
+        # Detectar respuestas a solicitudes documentales pendientes.
+        pending_document = None
+
+        if session_key and account_email and conversation_id:
+            pending_document = get_pending_document(
+                session_key,
+                account_email,
+                conversation_id,
+            )
+
+        if pending_document is not None:
+            return self.document_agent.process(
+                document_message,
+                account_email,
+                conversation_id=conversation_id,
+                session_key=session_key,
+            )
 
         if document_action and word_requested and account_email:
             return self.document_agent.process(
                 user_message if user_message is not None else message,
                 account_email,
-                conversation_id=conversation_id
+                conversation_id=conversation_id,
+                session_key=session_key
             )
 
         # Seguridad: CalculatorAgent desactivado temporalmente.

@@ -11,6 +11,11 @@ from tools.document_generator import (
 )
 
 from memory.generated_file_store import save_generated_file
+from memory.pending_document_store import (
+    save_pending_document,
+    get_pending_document,
+    delete_pending_document,
+)
 from agents.llm_agent import ask_llm
 
 def extract_chart_data_from_markdown(content: str):
@@ -112,7 +117,8 @@ class DocumentAgent:
         self,
         message: str,
         account_email: str,
-        conversation_id: str = ""
+        conversation_id: str = "",
+        session_key: str = ""
     ) -> dict:
         """
         Procesa una solicitud de generación de documentos.
@@ -130,6 +136,58 @@ class DocumentAgent:
             }
 
         title = "Documento"
+        # Recuperar una solicitud documental pendiente de esta conversación.
+        pending_document = None
+
+        if session_key and conversation_id:
+            pending_document = get_pending_document(
+                session_key,
+                account_email,
+                conversation_id,
+            )
+
+        if pending_document is not None:
+            original_message = pending_document["original_message"]
+
+            message = (
+                f"{original_message}\n\n"
+                f"Aclaración del usuario:\n{message.strip()}"
+            )
+        # Detectar solicitudes Word sin un tema especificado.
+        normalized_message = " ".join(message.lower().strip().split())
+
+        generic_word_requests = {
+            "créame un documento word",
+            "creame un documento word",
+            "crea un documento word",
+            "genera un documento word",
+            "hazme un documento word",
+            "genera un word",
+            "crea un word",
+            "create a word document",
+            "generate a word document",
+            "crée un document word",
+            "cree un document word",
+            "génère un document word",
+            "genere un document word",
+        }
+
+        if (
+            session_key
+            and conversation_id
+            and normalized_message in generic_word_requests
+        ):
+            save_pending_document(
+                session_key,
+                account_email,
+                conversation_id,
+                message.strip(),
+            )
+
+            return {
+                "assistant": "¿Sobre qué tema quieres que prepare el documento?",
+                "file": None,
+            }
 
         prompt = f"""
 Redacta el contenido de un documento Word profesional.
@@ -268,6 +326,7 @@ Instrucciones:
                 str(self.output_dir)
             )
 
+        # Registrar el documento generado.
         file_id = save_generated_file(
             account_email=account_email,
             file_name="documento_brlox.docx",
@@ -275,6 +334,14 @@ Instrucciones:
             file_type="docx",
             conversation_id=conversation_id
         )
+
+        # Eliminar la solicitud pendiente solo tras registrar el documento.
+        if pending_document is not None:
+            delete_pending_document(
+                session_key,
+                account_email,
+                conversation_id,
+            )
 
         return {
             "assistant": "He generado tu documento Word.",

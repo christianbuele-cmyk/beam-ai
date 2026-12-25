@@ -43,7 +43,8 @@ def test_word_request_uses_document_agent():
     router.document_agent.process.assert_called_once_with(
         user_message,
         "test@example.com",
-        conversation_id=""
+        conversation_id="",
+        session_key="test_session"
     )
 
     # Comprobar que no interviene el asistente conversacional.

@@ -361,6 +361,20 @@ def initialize_database():
             )
             """
         )
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS pending_document_clarifications (
+                session_key TEXT PRIMARY KEY,
+                account_email TEXT NOT NULL,
+                conversation_id TEXT NOT NULL,
+                original_message TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                expires_at INTEGER NOT NULL
+            )
+            """
+        )
+
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS rate_limits (

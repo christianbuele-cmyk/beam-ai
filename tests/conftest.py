@@ -45,6 +45,7 @@ def isolated_database(tmp_path, monkeypatch):
         "memory.generated_file_store",
         "memory.reminder_store",
         "memory.pending_reminder_store",
+        "memory.pending_document_store",
     ]
 
     for module_name in modules_with_database:
